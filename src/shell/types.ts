@@ -16,12 +16,24 @@ export type ShellAction =
 
 export type PsObject = Record<string, string | number | boolean>;
 
+export type TuiViewPayload =
+  | { kind: 'about' }
+  | { kind: 'experience' }
+  | { kind: 'education' }
+  | { kind: 'skills' }
+  | { kind: 'contact' }
+  | { kind: 'projects-list' }
+  | { kind: 'project-detail'; projectId: string }
+  | { kind: 'fastfetch'; shell: ShellType }
+  | { kind: 'help'; shell: ShellType };
+
 export interface CommandResult {
   stdout: string;
   stderr: string;
   exitCode: number;
   actions?: ShellAction[];
   objects?: PsObject[];
+  view?: TuiViewPayload;
 }
 
 export interface ShellState {

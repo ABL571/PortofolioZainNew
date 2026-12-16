@@ -196,7 +196,12 @@ export function executePowerShellCommand(
       return { stdout: '', stderr: '', exitCode: 0, actions: [{ type: 'clear' }] };
     case 'fastfetch':
     case 'neofetch':
-      return { stdout: formatSystemInfo('powershell'), stderr: '', exitCode: 0 };
+      return {
+        stdout: formatSystemInfo('powershell'),
+        stderr: '',
+        exitCode: 0,
+        view: { kind: 'fastfetch', shell: 'powershell' },
+      };
     case 'git':
       return runSimulatedGit(args);
     case 'get-location':
@@ -223,7 +228,12 @@ export function executePowerShellCommand(
         exitCode: 0,
       };
     case 'get-help':
-      return { stdout: getPsHelp(), stderr: '', exitCode: 0 };
+      return {
+        stdout: getPsHelp(),
+        stderr: '',
+        exitCode: 0,
+        view: { kind: 'help', shell: 'powershell' },
+      };
     case 'write-output':
       return { stdout: args.join(' '), stderr: '', exitCode: 0 };
     case 'set-location': {

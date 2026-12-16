@@ -715,7 +715,7 @@ export function executeBashCommand(
       return { stdout: lines.join('\n'), stderr: '', exitCode: code };
     }
     case 'help':
-      return { stdout: getBashHelp(), stderr: '', exitCode: 0 };
+      return { stdout: getBashHelp(), stderr: '', exitCode: 0, view: { kind: 'help', shell: 'bash' } };
     case 'man': {
       if (!args[0]) return { stdout: '', stderr: 'What manual page do you want?', exitCode: 1 };
       const entry = MAN_PAGES[args[0]];
@@ -728,7 +728,12 @@ export function executeBashCommand(
     }
     case 'fastfetch':
     case 'neofetch':
-      return { stdout: formatSystemInfo('bash'), stderr: '', exitCode: 0 };
+      return {
+        stdout: formatSystemInfo('bash'),
+        stderr: '',
+        exitCode: 0,
+        view: { kind: 'fastfetch', shell: 'bash' },
+      };
     case 'git':
       return runSimulatedGit(args);
     case 'nano': {

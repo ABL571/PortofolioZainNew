@@ -120,7 +120,7 @@ export const useTerminalStore = create<TerminalStoreState>()(
       themeId: 'default-dark',
       fontSize: 14,
       soundEnabled: false,
-      crtEnabled: true,
+      crtEnabled: false,
       workspaceSnapshot: null,
       vfs: sharedVfs,
       viewer: null,

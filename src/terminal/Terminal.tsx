@@ -8,12 +8,14 @@ import {
 } from 'react';
 import { getInlineGhostSuggestion } from '../shell/commands/suggest';
 import { buildPlainPrompt } from '../shell/ShellEngine';
+import type { ShellType, TuiViewPayload } from '../shell/types';
 import { useTerminalStore, type TerminalTabState } from '../store/useTerminalStore';
 import { completeInput } from './Autocomplete';
 import { AnsiText } from './ansiRenderer';
 import { MarkdownView } from './markdown';
 import { playTerminalSound } from './sound';
-import { buildInitialBanner, TerminalSession } from './TerminalSession';
+import { TerminalSession } from './TerminalSession';
+import { TuiViewRenderer, WelcomeBanner } from './TuiViews';
 
 interface TerminalPaneProps {
   tab: TerminalTabState;
@@ -21,8 +23,9 @@ interface TerminalPaneProps {
 }
 
 type OutputEntry =
-  | { id: string; kind: 'banner'; text: string }
+  | { id: string; kind: 'welcome'; shell: ShellType }
   | { id: string; kind: 'prompt-echo'; prompt: string; command: string; interrupted?: boolean }
+  | { id: string; kind: 'tui'; view: TuiViewPayload }
   | { id: string; kind: 'stdout'; text: string; interactive?: boolean }
   | { id: string; kind: 'markdown'; text: string }
   | { id: string; kind: 'stderr'; text: string }
@@ -66,7 +69,7 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
   const prevShellRef = useRef(tab.shell);
 
   const [entries, setEntries] = useState<OutputEntry[]>(() => [
-    { id: 'banner-0', kind: 'banner', text: buildInitialBanner(tab.shell) },
+    { id: 'welcome-0', kind: 'welcome', shell: tab.shell },
     { id: 'spacer-0', kind: 'spacer' },
   ]);
   const [line, setLine] = useState('');
@@ -123,7 +126,6 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
     }
   }, []);
 
-  // Measure terminal columns x rows for statusbar
   const measureSize = useCallback(() => {
     const out = outRef.current;
     const pline = plineRef.current;
@@ -136,8 +138,8 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
     const charW = probe.getBoundingClientRect().width / 10;
     probe.remove();
     if (!charW) return;
-    const cols = Math.max(20, Math.floor((out.clientWidth - 28) / charW));
-    const rows = Math.max(10, Math.floor(out.clientHeight / (fontSize * 1.5)));
+    const cols = Math.max(20, Math.floor((out.clientWidth - 48) / charW));
+    const rows = Math.max(10, Math.floor(out.clientHeight / (fontSize * 1.55)));
     useTerminalStore.getState().setTerminalSize(cols, rows);
   }, [fontSize]);
 
@@ -151,7 +153,6 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
     return () => ro.disconnect();
   }, [isActive, measureSize]);
 
-  // Sync shell / history changes
   useEffect(() => {
     const sess = sessionRef.current;
     if (!sess) return;
@@ -169,19 +170,17 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
     }
   }, [tab.shell, history, setInputValue]);
 
-  // Focus active terminal input when tab switches or overlays close
   useEffect(() => {
     if (isActive) {
       kbdRef.current?.focus({ preventScroll: true });
     }
   }, [isActive, focusNonce]);
 
-  // Auto-scroll to bottom on new output
   useLayoutEffect(() => {
     if (outRef.current) {
       outRef.current.scrollTop = outRef.current.scrollHeight;
     }
-  }, [entries]);
+  }, [entries, line]);
 
   const runCommand = useCallback(
     (cmdText: string) => {
@@ -198,7 +197,9 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
       if (trimmed) {
         store.pushHistory(trimmed);
         const res = sess.execute(cmdText);
-        if (res.stdout) {
+        if (res.view) {
+          nextEntries.push({ id: uid(), kind: 'tui', view: res.view });
+        } else if (res.stdout) {
           nextEntries.push({
             id: uid(),
             kind: isStandaloneMarkdownCat(cmdText) ? 'markdown' : 'stdout',
@@ -258,7 +259,6 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
     [tab.id, setInputValue]
   );
 
-  // External command dispatch (from Command Palette, Suggestion Strip, or clickable terminal links)
   useEffect(() => {
     if (!pendingCommand || pendingCommand.tabId !== tab.id) return;
     const cmd = pendingCommand.command;
@@ -309,7 +309,6 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
     }
   }, [line, setInputValue]);
 
-  // Statusbar button triggers (tab / history up)
   useEffect(() => {
     if (!pendingKeyAction || pendingKeyAction.tabId !== tab.id) return;
     useTerminalStore.getState().clearPendingKeyAction();
@@ -413,7 +412,7 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
 
     if (e.ctrlKey && !e.shiftKey && key === 'c') {
       const selected = window.getSelection()?.toString();
-      if (selected) return; // Allow native copy
+      if (selected) return;
       e.preventDefault();
       setMultilinePrefix('');
       setReverseMode(false);
@@ -528,105 +527,127 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
         aria-live="polite"
         aria-label="Terminal output"
       >
-        {entries.map((entry) => {
-          if (entry.kind === 'spacer') {
-            return <div key={entry.id} className="sp" />;
-          }
-          if (entry.kind === 'banner') {
-            return (
-              <div key={entry.id} className="ln banner-block">
-                <AnsiText text={entry.text} interactive onRunCommand={runCommand} />
-              </div>
-            );
-          }
-          if (entry.kind === 'prompt-echo') {
+        <div className="terminal-stream">
+          {entries.map((entry) => {
+            if (entry.kind === 'spacer') {
+              return <div key={entry.id} className="sp" />;
+            }
+            if (entry.kind === 'welcome') {
+              return (
+                <WelcomeBanner
+                  key={entry.id}
+                  shell={entry.shell}
+                  onRunCommand={runCommand}
+                />
+              );
+            }
+            if (entry.kind === 'tui') {
+              return (
+                <TuiViewRenderer
+                  key={entry.id}
+                  view={entry.view}
+                  onRunCommand={runCommand}
+                />
+              );
+            }
+            if (entry.kind === 'prompt-echo') {
+              return (
+                <div key={entry.id} className="ln echo-line">
+                  <span className="ps1">{entry.prompt}</span>
+                  <span>{entry.command}</span>
+                  {entry.interrupted && <span className="c-red">^C</span>}
+                </div>
+              );
+            }
+            if (entry.kind === 'markdown') {
+              return (
+                <div key={entry.id} className="ln">
+                  <MarkdownView source={entry.text} />
+                </div>
+              );
+            }
+            if (entry.kind === 'stderr') {
+              return (
+                <div key={entry.id} className="ln c-red">
+                  <AnsiText text={entry.text} interactive onRunCommand={runCommand} />
+                </div>
+              );
+            }
+            if (entry.kind === 'info') {
+              return (
+                <div key={entry.id} className="ln c-muted">
+                  {entry.text}
+                </div>
+              );
+            }
             return (
               <div key={entry.id} className="ln">
-                <span className="ps1">{entry.prompt}</span>
-                <span>{entry.command}</span>
-                {entry.interrupted && <span className="c-red">^C</span>}
+                <AnsiText
+                  text={entry.text}
+                  interactive={entry.interactive}
+                  onRunCommand={runCommand}
+                />
               </div>
             );
-          }
-          if (entry.kind === 'markdown') {
-            return (
-              <div key={entry.id} className="ln">
-                <MarkdownView source={entry.text} />
-              </div>
-            );
-          }
-          if (entry.kind === 'stderr') {
-            return (
-              <div key={entry.id} className="ln c-red">
-                <AnsiText text={entry.text} interactive onRunCommand={runCommand} />
-              </div>
-            );
-          }
-          if (entry.kind === 'info') {
-            return (
-              <div key={entry.id} className="ln c-muted">
-                {entry.text}
-              </div>
-            );
-          }
-          return (
-            <div key={entry.id} className="ln">
-              <AnsiText
-                text={entry.text}
-                interactive={entry.interactive}
-                onRunCommand={runCommand}
-              />
-            </div>
-          );
-        })}
-      </div>
+          })}
 
-      <div
-        ref={plineRef}
-        key={flickTick}
-        className={`pline ${flickTick > 0 ? 'flick' : ''}`}
-      >
-        <span className="ps1">{activePromptDisplay}</span>
-        <span>{line.slice(0, cursor)}</span>
-        <span className="cur">{cursor < line.length ? line[cursor] : ' '}</span>
-        <span>{cursor < line.length ? line.slice(cursor + 1) : ''}</span>
-        {ghost && <span className="ghost pop">{ghost}</span>}
-        <input
-          ref={kbdRef}
-          className="kbd-input"
-          type="text"
-          value={line}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          aria-label={`${tab.shell} terminal input`}
-          onChange={(e) => {
-            const val = e.target.value;
-            const pos = e.target.selectionStart ?? val.length;
-            if (reverseMode) {
-              const added = val.slice(line.length);
-              const nextQ = val.length < line.length ? reverseQuery.slice(0, -1) : reverseQuery + added;
-              setReverseQuery(nextQ);
-              const hit = sessionRef.current?.historyManager.reverseSearch(nextQ);
-              if (hit) {
-                setReverseMatchIdx(hit.index);
-                setInputValue(hit.match, hit.match.length);
-                return;
-              }
-            }
-            setLine(val);
-            setCursor(pos);
-            useTerminalStore.getState().setLiveInput(val);
-          }}
-          onSelect={(e) => {
-            const target = e.currentTarget;
-            if (target.selectionStart !== null) {
-              setCursor(target.selectionStart);
-            }
-          }}
-          onKeyDown={onKeyDown}
-        />
+          {/* Inline active prompt flowing naturally below latest output */}
+          <div
+            ref={plineRef}
+            key={flickTick}
+            className={`pline ${flickTick > 0 ? 'flick' : ''}`}
+          >
+            <span className="ps1">{activePromptDisplay}</span>
+            <span className="input-text">{line.slice(0, cursor)}</span>
+            <span className="cur">{cursor < line.length ? line[cursor] : ' '}</span>
+            <span className="input-text">
+              {cursor < line.length ? line.slice(cursor + 1) : ''}
+            </span>
+            {ghost && <span className="ghost pop">{ghost}</span>}
+            {!line && !reverseMode && (
+              <span className="idle-hint">
+                type a command (e.g. projects) or press Ctrl+K
+              </span>
+            )}
+            <input
+              ref={kbdRef}
+              className="kbd-input"
+              type="text"
+              value={line}
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-label={`${tab.shell} terminal input`}
+              onChange={(e) => {
+                const val = e.target.value;
+                const pos = e.target.selectionStart ?? val.length;
+                if (reverseMode) {
+                  const added = val.slice(line.length);
+                  const nextQ =
+                    val.length < line.length ? reverseQuery.slice(0, -1) : reverseQuery + added;
+                  setReverseQuery(nextQ);
+                  const hit = sessionRef.current?.historyManager.reverseSearch(nextQ);
+                  if (hit) {
+                    setReverseMatchIdx(hit.index);
+                    setInputValue(hit.match, hit.match.length);
+                    return;
+                  }
+                }
+                setLine(val);
+                setCursor(pos);
+                useTerminalStore.getState().setLiveInput(val);
+              }}
+              onSelect={(e) => {
+                const target = e.currentTarget;
+                if (target.selectionStart !== null) {
+                  setCursor(target.selectionStart);
+                }
+              }}
+              onKeyDown={onKeyDown}
+            />
+          </div>
+        </div>
       </div>
     </div>
   );

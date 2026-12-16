@@ -6,8 +6,13 @@ export function SettingsMenu() {
   const settingsOpen = useTerminalStore((s) => s.settingsOpen);
   const themeId = useTerminalStore((s) => s.themeId);
   const fontSize = useTerminalStore((s) => s.fontSize);
+  const soundEnabled = useTerminalStore((s) => s.soundEnabled);
+  const crtEnabled = useTerminalStore((s) => s.crtEnabled);
+
   const setTheme = useTerminalStore((s) => s.setTheme);
   const setFontSize = useTerminalStore((s) => s.setFontSize);
+  const setSoundEnabled = useTerminalStore((s) => s.setSoundEnabled);
+  const setCrtEnabled = useTerminalStore((s) => s.setCrtEnabled);
   const resetWorkspace = useTerminalStore((s) => s.resetWorkspace);
   const resetAllSession = useTerminalStore((s) => s.resetAllSession);
   const setSettingsOpen = useTerminalStore((s) => s.setSettingsOpen);
@@ -73,6 +78,28 @@ export function SettingsMenu() {
             +
           </button>
         </div>
+      </div>
+
+      <div className="settings-row">
+        <span>Keypress Sound</span>
+        <button
+          type="button"
+          className="tb-btn"
+          onClick={() => setSoundEnabled(!soundEnabled)}
+        >
+          {soundEnabled ? 'on' : 'off'}
+        </button>
+      </div>
+
+      <div className="settings-row">
+        <span>CRT Scanlines</span>
+        <button
+          type="button"
+          className="tb-btn"
+          onClick={() => setCrtEnabled(!crtEnabled)}
+        >
+          {crtEnabled ? 'on' : 'off'}
+        </button>
       </div>
 
       <div className="settings-divider" />

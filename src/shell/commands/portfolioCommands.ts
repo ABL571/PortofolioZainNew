@@ -237,7 +237,12 @@ function formatProjectShow(id: string): CommandResult {
     );
   }
 
-  return { stdout: lines.join('\n'), stderr: '', exitCode: 0 };
+  return {
+    stdout: lines.join('\n'),
+    stderr: '',
+    exitCode: 0,
+    view: { kind: 'project-detail', projectId: project.id },
+  };
 }
 
 export function collectAllScreenshots(): ProjectScreenshot[] {
@@ -345,15 +350,15 @@ export function runPortfolioCommand(
 
   switch (lower) {
     case 'about':
-      return { stdout: formatAbout(), stderr: '', exitCode: 0 };
+      return { stdout: formatAbout(), stderr: '', exitCode: 0, view: { kind: 'about' } };
     case 'experience':
-      return { stdout: formatExperience(), stderr: '', exitCode: 0 };
+      return { stdout: formatExperience(), stderr: '', exitCode: 0, view: { kind: 'experience' } };
     case 'education':
-      return { stdout: formatEducation(), stderr: '', exitCode: 0 };
+      return { stdout: formatEducation(), stderr: '', exitCode: 0, view: { kind: 'education' } };
     case 'skills':
-      return { stdout: formatSkills(), stderr: '', exitCode: 0 };
+      return { stdout: formatSkills(), stderr: '', exitCode: 0, view: { kind: 'skills' } };
     case 'contact':
-      return { stdout: formatContact(), stderr: '', exitCode: 0 };
+      return { stdout: formatContact(), stderr: '', exitCode: 0, view: { kind: 'contact' } };
     case 'resume':
       return { stdout: formatResume(), stderr: '', exitCode: 0 };
     case 'github': {
@@ -367,7 +372,12 @@ export function runPortfolioCommand(
     case 'projects': {
       const sub = (args[0] ?? 'list').toLowerCase();
       if (sub === 'list') {
-        return { stdout: formatProjectsTable(), stderr: '', exitCode: 0 };
+        return {
+          stdout: formatProjectsTable(),
+          stderr: '',
+          exitCode: 0,
+          view: { kind: 'projects-list' },
+        };
       }
       if (sub === 'show') {
         if (!args[1]) {

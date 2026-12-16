@@ -3,7 +3,7 @@ import { ANSI, stripAnsi } from './ansi';
 import { executeBashCommand } from './bash/BashEngine';
 import { executePowerShellCommand } from './powershell/PowerShellEngine';
 import { expandToken, parseCommandLine } from './parser/CommandParser';
-import type { CommandResult, PsObject, ShellAction, ShellState } from './types';
+import type { CommandResult, PsObject, ShellAction, ShellState, TuiViewPayload } from './types';
 
 export function buildPrompt(state: ShellState): string {
   if (state.shell === 'powershell') {
@@ -38,6 +38,7 @@ export function executeLine(input: string, state: ShellState): CommandResult {
   const allStderr: string[] = [];
   const allActions: ShellAction[] = [];
   let lastCode = 0;
+  let lastView: TuiViewPayload | undefined;
 
   for (const stmt of parsed.statements) {
     if (stmt.operator === 'and' && lastCode !== 0) continue;
@@ -98,6 +99,7 @@ export function executeLine(input: string, state: ShellState): CommandResult {
 
       pipeStdout = stmtResult.stdout;
       pipeObjects = stmtResult.objects;
+      lastView = stmtResult.view;
     }
 
     if (stmtResult.stdout) {
@@ -107,10 +109,16 @@ export function executeLine(input: string, state: ShellState): CommandResult {
     state.lastExitCode = lastCode;
   }
 
+  const onlySingleNonRedirected =
+    parsed.statements.length === 1 &&
+    parsed.statements[0].pipeline.commands.length === 1 &&
+    !parsed.statements[0].pipeline.commands[0].redirection;
+
   return {
     stdout: allStdout.join('\n'),
     stderr: allStderr.join('\n'),
     exitCode: lastCode,
     actions: allActions.length > 0 ? allActions : undefined,
+    view: onlySingleNonRedirected ? lastView : undefined,
   };
 }

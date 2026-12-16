@@ -6,7 +6,9 @@ export function StatusBar() {
   const tabs = useTerminalStore((s) => s.tabs);
   const activeTabId = useTerminalStore((s) => s.activeTabId);
   const liveInput = useTerminalStore((s) => s.liveInput);
+  const terminalSize = useTerminalStore((s) => s.terminalSize);
   const dispatchCommand = useTerminalStore((s) => s.dispatchCommand);
+  const dispatchKeyAction = useTerminalStore((s) => s.dispatchKeyAction);
 
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
   const shell = activeTab?.shell ?? 'bash';
@@ -21,7 +23,7 @@ export function StatusBar() {
     <footer className="status-dock" aria-label="Command suggestions and terminal status">
       <div className="suggestion-strip" data-testid="suggestion-strip">
         <span className="strip-label">
-          {liveInput.trim() ? 'suggestions:' : 'quick run:'}
+          {liveInput.trim() ? 'match:' : 'run:'}
         </span>
         <div className="strip-items">
           {hints.map((h) => (
@@ -36,9 +38,28 @@ export function StatusBar() {
             </button>
           ))}
         </div>
-        <span className="strip-meta">
-          {cwdDisplay} · Tab/→ complete · Ctrl+K
-        </span>
+        <div className="strip-right">
+          <button
+            type="button"
+            className="sbtn sb-hide-sm"
+            onClick={() => dispatchKeyAction('tab')}
+            title="Tab completion"
+          >
+            ⇥tab
+          </button>
+          <button
+            type="button"
+            className="sbtn sb-hide-sm"
+            onClick={() => dispatchKeyAction('hist-up')}
+            title="Previous command"
+          >
+            ↑hist
+          </button>
+          <span className="strip-meta">{cwdDisplay}</span>
+          <span className="strip-meta sb-hide-sm">
+            {terminalSize.cols}×{terminalSize.rows}
+          </span>
+        </div>
       </div>
     </footer>
   );
