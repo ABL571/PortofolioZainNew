@@ -1,0 +1,75 @@
+import type { ExperienceEntry } from './types';
+
+export const EXPERIENCES: ExperienceEntry[] = [
+  {
+    id: 'mustika-jaya-lestari',
+    slug: 'mustika-jaya-lestari.md',
+    company: 'PT Mustika Jaya Lestari',
+    position: 'IT Staff',
+    period: 'June 2026 - Present',
+    location: 'Semarang, Indonesia',
+    responsibilities: [
+      'Supporting internal IT operations and business applications.',
+      'Supporting software development and application troubleshooting.',
+      'Working within a modern web development and microservice environment.',
+      'Handling technical requirements related to business operations.',
+    ],
+    exposure: ['Laravel', 'Go', 'React', 'TypeScript'],
+  },
+  {
+    id: 'trust',
+    slug: 'trust.md',
+    company: 'PT TRUST',
+    position: 'Full-Stack Developer Intern',
+    period: 'November 2025 - June 2026',
+    location: 'Sragen, Indonesia',
+    responsibilities: [
+      'Developing and supporting business-oriented web applications.',
+      'Working with frontend and backend application development.',
+      'Supporting manufacturing information systems.',
+      'Translating operational requirements into software features.',
+      'Application debugging and technical troubleshooting.',
+    ],
+    relatedProjectIds: ['cloom'],
+  },
+  {
+    id: 'susu-kambing-putih',
+    slug: 'susu-kambing-putih.md',
+    company: 'PT Susu Kambing Putih',
+    position: 'Logistics Administrator',
+    period: 'June 2025 - October 2025',
+    location: 'Yogyakarta, Indonesia',
+    responsibilities: [
+      'Logistics administration.',
+      'Operational data management.',
+      'Supporting administrative workflows.',
+      'Understanding real-world business and logistics processes.',
+    ],
+    contextNote:
+      'Provides practical business-domain knowledge in logistics and administrative workflows that complements enterprise software development.',
+  },
+  {
+    id: 'kodekiddo',
+    slug: 'kodekiddo.md',
+    company: 'KodeKiddo PIK',
+    position: 'Coding Instructor',
+    period: 'February 2024 - March 2025',
+    location: 'Jakarta, Indonesia',
+    responsibilities: [
+      'Teaching programming and computational thinking.',
+      'Guiding students through practical programming projects.',
+      'Explaining technical concepts in accessible language.',
+      'Supporting project-based programming education.',
+    ],
+    teachingTechnologies: [
+      'Python',
+      'JavaScript',
+      'HTML',
+      'CSS',
+      'Scratch',
+      'MIT App Inventor',
+      'Unity',
+      'C#',
+    ],
+  },
+];

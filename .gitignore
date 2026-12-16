@@ -1,0 +1,30 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Dependencies
+node_modules
+
+# Build outputs
+dist
+dist-ssr
+*.local
+
+# Testing
+test-results
+playwright-report
+blob-report
+playwright/.cache
+
+# Private / raw sensitive media (never commit)
+raw_screenshots
+privacy-review*
+*.raw.webp
+*.raw.png
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
