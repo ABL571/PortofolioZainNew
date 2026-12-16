@@ -50,6 +50,7 @@ const PS_ALIASES: Record<string, string> = {
   h: 'get-history',
   history: 'get-history',
   help: 'get-help',
+  md: 'mkdir',
 };
 
 interface PsParsedArgs {
@@ -192,6 +193,65 @@ export function executePowerShellCommand(
         exitCode: 0,
         actions: [{ type: 'switch-shell', shell: 'bash' }],
       };
+    case 'whoami':
+      return { stdout: 'portfolio\\zain', stderr: '', exitCode: 0 };
+    case 'hostname':
+      return { stdout: 'portfolio', stderr: '', exitCode: 0 };
+    case 'mkdir': {
+      const parsed = parsePsArgs(args, new Set(['force']), new Set(['path', 'name']), 'mkdir');
+      if (parsed.error) return { stdout: '', stderr: parsed.error, exitCode: 1 };
+      const target =
+        (parsed.parsed!.params.path as string) ??
+        (parsed.parsed!.params.name as string) ??
+        parsed.parsed!.positionals[0];
+      if (!target) {
+        return { stdout: '', stderr: 'mkdir : Missing directory name (e.g. mkdir .\\workspace\\demo).', exitCode: 1 };
+      }
+      const res = state.vfs.mkdir(target, state.cwd, { recursive: true, caseInsensitive: true });
+      if (!res.ok) return { stdout: '', stderr: `mkdir : ${res.error}`, exitCode: 1 };
+      const created = state.vfs.resolvePath(target, state.cwd, true);
+      const obj = created.node
+        ? [
+            nodeToPsObject(
+              created.node,
+              normalizeWindowsPath(target, state.cwd).split('/').slice(0, -1).join('/') || '/'
+            ),
+          ]
+        : [];
+      return { stdout: formatPsTable(obj), stderr: '', exitCode: 0, objects: obj };
+    }
+    case 'nano': {
+      const target = args[0];
+      if (!target) return { stdout: '', stderr: 'nano : Missing file path (e.g. nano .\\workspace\\notes.txt).', exitCode: 1 };
+      const resolved = state.vfs.resolvePath(target, state.cwd, true);
+      if (resolved.node) {
+        if (resolved.node.type !== 'file') {
+          return { stdout: '', stderr: `nano : '${target}' is not a text file.`, exitCode: 1 };
+        }
+        if (resolved.node.readOnly) {
+          return {
+            stdout: '',
+            stderr: `nano : '${target}' is read-only. Editable files live in .\\workspace or C:\\tmp.`,
+            exitCode: 1,
+          };
+        }
+        return {
+          stdout: `Opening ${resolved.path} in nano...`,
+          stderr: '',
+          exitCode: 0,
+          actions: [{ type: 'open-editor', filePath: resolved.path, initialContent: resolved.node.content }],
+        };
+      }
+      const touchRes = state.vfs.touch(target, state.cwd, true);
+      if (!touchRes.ok) return { stdout: '', stderr: `nano : ${touchRes.error}`, exitCode: 1 };
+      const created = state.vfs.resolvePath(target, state.cwd, true);
+      return {
+        stdout: `Creating ${created.path} in nano...`,
+        stderr: '',
+        exitCode: 0,
+        actions: [{ type: 'open-editor', filePath: created.path, initialContent: '' }],
+      };
+    }
     case 'clear-host':
       return { stdout: '', stderr: '', exitCode: 0, actions: [{ type: 'clear' }] };
     case 'fastfetch':

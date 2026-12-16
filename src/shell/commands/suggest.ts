@@ -141,6 +141,24 @@ export const COMMAND_CATALOG: CommandHint[] = [
     shells: ['bash', 'powershell'],
   },
   {
+    command: 'cd workspace',
+    description: 'Enter writable sandbox directory (mkdir, touch, nano, rm)',
+    category: 'navigation',
+    shells: ['bash', 'powershell'],
+  },
+  {
+    command: 'mkdir workspace/demo',
+    description: 'Create a directory inside the writable workspace sandbox',
+    category: 'files',
+    shells: ['bash', 'powershell'],
+  },
+  {
+    command: 'nano workspace/notes.txt',
+    description: 'Edit a file in the virtual workspace sandbox',
+    category: 'files',
+    shells: ['bash', 'powershell'],
+  },
+  {
     command: 'clear',
     description: 'Clear terminal output',
     category: 'shell',

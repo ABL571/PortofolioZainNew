@@ -53,5 +53,13 @@ describe('PowerShellEngine', () => {
     expect(createRes.exitCode).toBe(0);
     expect(executeLine('Get-Content .\\workspace\\ps.txt', st).stdout).toBe('ps-ok');
     expect(executeLine('Remove-Item .\\workspace\\ps.txt', st).exitCode).toBe(0);
+
+    const mkdirOk = executeLine('mkdir .\\workspace\\psdir', st);
+    expect(mkdirOk.exitCode).toBe(0);
+    expect(executeLine('Test-Path .\\workspace\\psdir', st).stdout).toBe('True');
+
+    const mkdirRo = executeLine('mkdir blockeddir', st);
+    expect(mkdirRo.exitCode).toBe(1);
+    expect(mkdirRo.stderr).toContain('cd workspace');
   });
 });

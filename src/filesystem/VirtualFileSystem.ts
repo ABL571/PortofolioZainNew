@@ -174,7 +174,10 @@ export class VirtualFileSystem {
     if (!parentResolved.node) return { ok: false, error: 'No such file or directory' };
     if (parentResolved.node.type !== 'dir') return { ok: false, error: 'Not a directory' };
     if (!canCreateInDir(parentResolved.path)) {
-      return { ok: false, error: 'Permission denied (read-only portfolio filesystem)' };
+      return {
+        ok: false,
+        error: "Permission denied (read-only portfolio directory; run 'cd workspace' for writable sandbox)",
+      };
     }
     if (!this.checkCapacity()) {
       return { ok: false, error: 'Workspace node limit reached' };
@@ -224,7 +227,10 @@ export class VirtualFileSystem {
     }
 
     if (!isWritablePath(norm)) {
-      return { ok: false, error: 'Permission denied (read-only portfolio filesystem)' };
+      return {
+        ok: false,
+        error: "Permission denied (read-only portfolio directory; run 'cd workspace' for writable sandbox)",
+      };
     }
 
     const segments = norm.slice(1).split('/');
