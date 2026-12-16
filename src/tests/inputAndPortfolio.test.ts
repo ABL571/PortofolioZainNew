@@ -72,4 +72,15 @@ describe('Portfolio commands, Autocomplete & InputHandler', () => {
     expect(search.line).toBe('projects show cloom');
     expect(search.searchPrompt).toContain('projects show cloom');
   });
+
+  it('provides inline ghost autosuggestion and accepts it on Right Arrow at EOL', () => {
+    const hm = new HistoryManager([]);
+    const ih = new InputHandler(hm);
+    const ctx = { shell: 'bash' as const, vfs: new VirtualFileSystem(), cwd: '/home/zain' };
+
+    ih.handleSequence('ab', ctx);
+    expect(ih.getGhost('bash')).toBe('out');
+    const accepted = ih.handleSequence('\x1b[C', ctx);
+    expect(accepted.line).toBe('about');
+  });
 });

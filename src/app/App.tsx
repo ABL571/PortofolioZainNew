@@ -7,7 +7,9 @@ import { TerminalPane } from '../terminal/Terminal';
 import { TERMINAL_THEMES } from '../themes/themes';
 import { ScreenshotViewer } from '../viewer/ScreenshotViewer';
 import { AccessiblePortfolioModal } from './AccessiblePortfolioModal';
+import { CommandPalette } from './CommandPalette';
 import { SettingsMenu } from './SettingsMenu';
+import { StatusBar } from './StatusBar';
 import { TabBar } from './TabBar';
 
 export function App() {
@@ -39,13 +41,17 @@ export function App() {
         ))}
       </main>
 
+      <StatusBar />
+      <CommandPalette />
       <ScreenshotViewer />
       <NanoEditor />
       <AccessiblePortfolioModal />
 
       {/* Semantic screen-reader and crawler summary */}
       <section className="sr-only" aria-label="Portfolio summary">
-        <h1>{OWNER_PROFILE.fullName} — {OWNER_PROFILE.positioning}</h1>
+        <h1>
+          {OWNER_PROFILE.fullName} — {OWNER_PROFILE.positioning}
+        </h1>
         <p>{OWNER_PROFILE.summary}</p>
         <ul>
           {PROJECTS.map((p) => (

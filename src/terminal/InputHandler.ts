@@ -1,4 +1,5 @@
 import type { VirtualFileSystem } from '../filesystem/VirtualFileSystem';
+import { getInlineGhostSuggestion } from '../shell/commands/suggest';
 import type { ShellType } from '../shell/types';
 import { completeInput } from './Autocomplete';
 import type { HistoryManager } from './HistoryManager';
@@ -62,6 +63,12 @@ export class InputHandler {
 
   isReverseSearching(): boolean {
     return this.reverseSearchMode;
+  }
+
+  getGhost(shell: ShellType): string {
+    if (this.reverseSearchMode || this.isMultiline()) return '';
+    if (this.cursor !== this.buffer.length) return '';
+    return getInlineGhostSuggestion(this.buffer, this.history.getEntries(), shell);
   }
 
   getReverseSearchPrompt(): string {
@@ -202,6 +209,12 @@ export class InputHandler {
         this.cursor = comp.newCursor;
         return { type: 'render', line: this.buffer, cursor: this.cursor };
       }
+      const ghost = this.getGhost(context.shell);
+      if (ghost) {
+        this.buffer = this.buffer + ghost;
+        this.cursor = this.buffer.length;
+        return { type: 'render', line: this.buffer, cursor: this.cursor };
+      }
       if (comp.candidates.length > 1) {
         return {
           type: 'candidates',
@@ -244,10 +257,16 @@ export class InputHandler {
       return { type: 'noop' };
     }
 
-    // Right Arrow
+    // Right Arrow (accept ghost suggestion if at end of line)
     if (data === '\x1b[C') {
       if (this.cursor < this.buffer.length) {
         this.cursor++;
+        return { type: 'render', line: this.buffer, cursor: this.cursor };
+      }
+      const ghost = this.getGhost(context.shell);
+      if (ghost) {
+        this.buffer = this.buffer + ghost;
+        this.cursor = this.buffer.length;
         return { type: 'render', line: this.buffer, cursor: this.cursor };
       }
       return { type: 'noop' };

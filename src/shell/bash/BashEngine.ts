@@ -9,6 +9,7 @@ import {
   runPortfolioCommand,
   runSimulatedGit,
 } from '../commands/portfolioCommands';
+import { suggestClosestCommand } from '../commands/suggest';
 import { expandToken, type ParsedCommand } from '../parser/CommandParser';
 import type { CommandResult, ShellState } from '../types';
 import {
@@ -759,11 +760,16 @@ export function executeBashCommand(
         actions: [{ type: 'open-editor', filePath: created.path, initialContent: '' }],
       };
     }
-    default:
+    default: {
+      const suggestion = suggestClosestCommand(name);
+      const hint = suggestion
+        ? `\n${ANSI.muted}Did you mean: ${ANSI.blue}${suggestion}${ANSI.muted} ? (Press Ctrl+K or type 'help' for commands)${ANSI.reset}`
+        : `\n${ANSI.muted}Tip: type 'help' or press Ctrl+K to browse available commands.${ANSI.reset}`;
       return {
         stdout: '',
-        stderr: `bash: ${name}: command not found`,
+        stderr: `bash: ${name}: command not found${hint}`,
         exitCode: 127,
       };
+    }
   }
 }

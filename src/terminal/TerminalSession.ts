@@ -8,12 +8,14 @@ import type { VirtualFileSystem } from '../filesystem/VirtualFileSystem';
 
 export function buildInitialBanner(shell: ShellType): string {
   return [
-    `${ANSI.bold}${OWNER_PROFILE.fullName}${ANSI.reset}`,
-    `${ANSI.blue}Software Engineer${ANSI.reset}`,
-    `${ANSI.muted}Enterprise Systems & Full-Stack Development${ANSI.reset}`,
-    `Shell: ${shell}`,
-    `Session: interactive`,
-    `Type 'help' to get started.`,
+    `${ANSI.muted}┌────────────────────────────────────────────────────────────────────┐${ANSI.reset}`,
+    `${ANSI.muted}│${ANSI.reset}  ${ANSI.bold}${OWNER_PROFILE.fullName}${ANSI.reset}  ${ANSI.muted}·${ANSI.reset}  ${ANSI.blue}Software Engineer${ANSI.reset}                               ${ANSI.muted}│${ANSI.reset}`,
+    `${ANSI.muted}│${ANSI.reset}  ${ANSI.muted}Enterprise Systems & Full-Stack Development${ANSI.reset}                       ${ANSI.muted}│${ANSI.reset}`,
+    `${ANSI.muted}├────────────────────────────────────────────────────────────────────┤${ANSI.reset}`,
+    `${ANSI.muted}│${ANSI.reset}  Shell: ${ANSI.green}${shell.padEnd(10)}${ANSI.reset}  Session: interactive  Focus: .NET / ERP / Full-Stack ${ANSI.muted}│${ANSI.reset}`,
+    `${ANSI.muted}│${ANSI.reset}  Quick: ${ANSI.blue}about${ANSI.reset}  ${ANSI.blue}experience${ANSI.reset}  ${ANSI.blue}projects${ANSI.reset}  ${ANSI.blue}skills${ANSI.reset}  ${ANSI.blue}contact${ANSI.reset}            ${ANSI.muted}│${ANSI.reset}`,
+    `${ANSI.muted}│${ANSI.reset}  ${ANSI.muted}Type 'help' to get started. Press Tab to complete or Ctrl+K.     ${ANSI.reset}${ANSI.muted}│${ANSI.reset}`,
+    `${ANSI.muted}└────────────────────────────────────────────────────────────────────┘${ANSI.reset}`,
   ].join('\r\n');
 }
 

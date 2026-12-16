@@ -9,6 +9,7 @@ import {
   runPortfolioCommand,
   runSimulatedGit,
 } from '../commands/portfolioCommands';
+import { suggestClosestCommand } from '../commands/suggest';
 import { expandToken, type ParsedCommand } from '../parser/CommandParser';
 import type { CommandResult, PsObject, ShellState } from '../types';
 
@@ -604,11 +605,16 @@ export function executePowerShellCommand(
       }
       return openPathOrImage(target, state.vfs, state.cwd, true);
     }
-    default:
+    default: {
+      const suggestion = suggestClosestCommand(cmd.name);
+      const hint = suggestion
+        ? `\n${ANSI.muted}Did you mean: ${ANSI.blue}${suggestion}${ANSI.muted} ? (Press Ctrl+K or type 'Get-Help' for commands)${ANSI.reset}`
+        : `\n${ANSI.muted}Tip: type 'Get-Help' or press Ctrl+K to browse available commands.${ANSI.reset}`;
       return {
         stdout: '',
-        stderr: `${cmd.name} : The term '${cmd.name}' is not recognized as the name of a cmdlet, function, script file, or operable program.`,
+        stderr: `${cmd.name} : The term '${cmd.name}' is not recognized as the name of a cmdlet, function, script file, or operable program.${hint}`,
         exitCode: 1,
       };
+    }
   }
 }

@@ -47,71 +47,89 @@ export function formatPortfolioHelp(): string {
   ].join('\n');
 }
 
+function boxHeader(title: string, subtitle?: string): string {
+  const width = Math.max(title.length, subtitle?.length ?? 0) + 4;
+  const top = `${ANSI.muted}┌${'─'.repeat(width)}┐${ANSI.reset}`;
+  const mid = `${ANSI.muted}│${ANSI.reset}  ${ANSI.bold}${ANSI.blue}${title.padEnd(width - 2)}${ANSI.reset}${ANSI.muted}│${ANSI.reset}`;
+  const sub = subtitle
+    ? `\n${ANSI.muted}│${ANSI.reset}  ${ANSI.muted}${subtitle.padEnd(width - 2)}${ANSI.reset}${ANSI.muted}│${ANSI.reset}`
+    : '';
+  const bot = `${ANSI.muted}└${'─'.repeat(width)}┘${ANSI.reset}`;
+  return `${top}\n${mid}${sub}\n${bot}`;
+}
+
 function formatAbout(): string {
   return [
-    `${ANSI.bold}${OWNER_PROFILE.fullName}${ANSI.reset} (${OWNER_PROFILE.preferredName})`,
-    `${ANSI.blue}${OWNER_PROFILE.positioning}${ANSI.reset}`,
+    boxHeader(
+      `${OWNER_PROFILE.fullName} (${OWNER_PROFILE.preferredName})`,
+      OWNER_PROFILE.positioning
+    ),
     '',
-    `Location:            ${OWNER_PROFILE.location}`,
-    `Nationality:         ${OWNER_PROFILE.nationality}`,
-    `Education:           ${OWNER_PROFILE.education}, ${OWNER_PROFILE.university}`,
-    `Preferred Ecosystem: ${OWNER_PROFILE.preferredEcosystem}`,
+    `  ${ANSI.muted}Location:${ANSI.reset}            ${OWNER_PROFILE.location}`,
+    `  ${ANSI.muted}Nationality:${ANSI.reset}         ${OWNER_PROFILE.nationality}`,
+    `  ${ANSI.muted}Education:${ANSI.reset}           ${OWNER_PROFILE.education}, ${OWNER_PROFILE.university}`,
+    `  ${ANSI.muted}Preferred Ecosystem:${ANSI.reset} ${ANSI.green}${OWNER_PROFILE.preferredEcosystem}${ANSI.reset}`,
     '',
     OWNER_PROFILE.summary,
+    '',
+    `${ANSI.muted}Next: run '${ANSI.blue}experience${ANSI.muted}' or '${ANSI.blue}projects${ANSI.muted}'${ANSI.reset}`,
   ].join('\n');
 }
 
 function formatExperience(): string {
   const blocks = EXPERIENCES.map((exp) => {
     const lines = [
-      `${ANSI.bold}${ANSI.green}${exp.company}${ANSI.reset} — ${exp.position}`,
-      `${ANSI.muted}${exp.period} | ${exp.location}${ANSI.reset}`,
-      ...exp.responsibilities.map((r) => `  - ${r}`),
+      `  ${ANSI.bold}${ANSI.green}● ${exp.company}${ANSI.reset} — ${exp.position}`,
+      `    ${ANSI.muted}${exp.period} | ${exp.location}${ANSI.reset}`,
+      ...exp.responsibilities.map((r) => `    · ${r}`),
     ];
     if (exp.exposure?.length) {
-      lines.push(`  Exposure: ${exp.exposure.join(', ')}`);
+      lines.push(`    ${ANSI.muted}Exposure:${ANSI.reset} ${exp.exposure.join(', ')}`);
     }
     if (exp.teachingTechnologies?.length) {
-      lines.push(`  Teaching stack: ${exp.teachingTechnologies.join(', ')}`);
+      lines.push(`    ${ANSI.muted}Teaching stack:${ANSI.reset} ${exp.teachingTechnologies.join(', ')}`);
     }
     if (exp.relatedProjectIds?.length) {
-      lines.push(`  Related project: ${exp.relatedProjectIds.join(', ')}`);
+      lines.push(`    ${ANSI.muted}Related project:${ANSI.reset} ${ANSI.blue}${exp.relatedProjectIds.join(', ')}${ANSI.reset}`);
     }
     if (exp.contextNote) {
-      lines.push(`  Context: ${exp.contextNote}`);
+      lines.push(`    ${ANSI.muted}Context:${ANSI.reset} ${exp.contextNote}`);
     }
     return lines.join('\n');
   });
-  return `${ANSI.bold}Employment Experience${ANSI.reset}\n\n${blocks.join('\n\n')}`;
+  return `${boxHeader('Employment Experience')}\n\n${blocks.join('\n\n')}`;
 }
 
 function formatEducation(): string {
   const lines = EDUCATION.map((ed) =>
     [
-      `${ANSI.bold}${ANSI.blue}${ed.institution}${ANSI.reset}`,
-      `Degree:     ${ed.degree}`,
-      `Enrollment: ${ed.enrollmentYear}`,
-      'Focus:',
-      ...ed.academicFocus.map((f) => `  - ${f}`),
+      `  ${ANSI.bold}${ANSI.blue}${ed.institution}${ANSI.reset}`,
+      `  ${ANSI.muted}Degree:${ANSI.reset}     ${ed.degree}`,
+      `  ${ANSI.muted}Enrollment:${ANSI.reset} ${ed.enrollmentYear}`,
+      `  ${ANSI.muted}Focus:${ANSI.reset}`,
+      ...ed.academicFocus.map((f) => `    · ${f}`),
     ].join('\n')
   );
-  return `${ANSI.bold}Education${ANSI.reset}\n\n${lines.join('\n\n')}`;
+  return `${boxHeader('Education')}\n\n${lines.join('\n\n')}`;
 }
 
 function formatSkills(): string {
   const blocks = SKILL_GROUPS.map((g) => {
-    const rows = g.items.map((i) => `  ${ANSI.green}${i.name.padEnd(36)}${ANSI.reset} ${ANSI.muted}${i.context}${ANSI.reset}`);
-    return `${ANSI.bold}${ANSI.blue}${g.title}${ANSI.reset}\n${rows.join('\n')}`;
+    const rows = g.items.map(
+      (i) => `  ${ANSI.green}${i.name.padEnd(36)}${ANSI.reset} ${ANSI.muted}${i.context}${ANSI.reset}`
+    );
+    return `${ANSI.bold}${ANSI.blue}▸ ${g.title}${ANSI.reset}\n${rows.join('\n')}`;
   });
-  return blocks.join('\n\n');
+  return `${boxHeader('Technical Skills', 'Grouped by professional context')}\n\n${blocks.join('\n\n')}`;
 }
 
 function formatContact(): string {
   return [
-    `${ANSI.bold}Contact${ANSI.reset}`,
-    `  Email:    ${OWNER_PROFILE.email}`,
-    `  GitHub:   ${OWNER_PROFILE.githubUrl}`,
-    `  LinkedIn: ${OWNER_PROFILE.linkedinUrl}`,
+    boxHeader('Contact & Links'),
+    '',
+    `  ${ANSI.muted}Email:${ANSI.reset}    ${OWNER_PROFILE.email}`,
+    `  ${ANSI.muted}GitHub:${ANSI.reset}   ${ANSI.blue}${OWNER_PROFILE.githubUrl}${ANSI.reset}`,
+    `  ${ANSI.muted}LinkedIn:${ANSI.reset} ${ANSI.blue}${OWNER_PROFILE.linkedinUrl}${ANSI.reset}`,
   ].join('\n');
 }
 
@@ -146,10 +164,16 @@ function formatProjectsTable(): string {
   };
 
   const lines = [
-    `${ANSI.bold}${'NAME'.padEnd(24)} CATEGORY${ANSI.reset}`,
-    ...PROJECTS.map((p) => `${ANSI.blue}${p.id.padEnd(24)}${ANSI.reset} ${shortCat[p.id] ?? p.category}`),
+    boxHeader('Featured Projects', 'Select a case study or screenshot gallery'),
     '',
-    `${ANSI.muted}Use 'projects show <name>' or 'cd ~/projects/<name>' for details.${ANSI.reset}`,
+    `  ${ANSI.bold}${'NAME'.padEnd(24)} ${'CATEGORY'.padEnd(24)} STATUS${ANSI.reset}`,
+    `  ${ANSI.muted}${'─'.repeat(72)}${ANSI.reset}`,
+    ...PROJECTS.map((p) => {
+      const hasShots = p.screenshots.length > 0 ? `${p.screenshots.length} screenshot(s)` : 'text case study';
+      return `  ${ANSI.blue}${p.id.padEnd(24)}${ANSI.reset} ${(shortCat[p.id] ?? p.category).padEnd(24)} ${ANSI.muted}${hasShots}${ANSI.reset}`;
+    }),
+    '',
+    `  ${ANSI.muted}Next: '${ANSI.green}projects show showroom-os${ANSI.muted}' | '${ANSI.green}gallery showroom-os${ANSI.muted}' | '${ANSI.green}cd projects/showroom-os${ANSI.muted}'${ANSI.reset}`,
   ];
   return lines.join('\n');
 }

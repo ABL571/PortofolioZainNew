@@ -13,6 +13,10 @@ export class HistoryManager {
     this.cursor = this.entries.length;
   }
 
+  getEntries(): string[] {
+    return this.entries;
+  }
+
   push(command: string): void {
     const trimmed = command.trim();
     if (!trimmed) return;

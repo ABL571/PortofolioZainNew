@@ -64,7 +64,12 @@ describe('BashEngine', () => {
     const st = makeBashState();
     const unknown = executeLine('nonexistent_cmd', st);
     expect(unknown.exitCode).toBe(127);
-    expect(unknown.stderr).toBe('bash: nonexistent_cmd: command not found');
+    expect(unknown.stderr).toContain('bash: nonexistent_cmd: command not found');
+
+    const typo = executeLine('porofolio about', st);
+    expect(typo.exitCode).toBe(127);
+    expect(typo.stderr).toContain('Did you mean:');
+    expect(typo.stderr).toContain('portfolio');
 
     const badFlag = executeLine('ls -z', st);
     expect(badFlag.exitCode).toBe(2);

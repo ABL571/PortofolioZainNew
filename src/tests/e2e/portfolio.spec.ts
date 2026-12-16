@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('Ahmad Zaini Terminal Portfolio E2E', () => {
-  test('renders immediate initial terminal output and supports Bash/PowerShell commands & screenshot viewer', async ({
+  test('renders immediate initial terminal output, ghost suggestions, typo hints, PowerShell & viewer', async ({
     page,
   }) => {
     await page.goto('/');
@@ -12,14 +12,19 @@ test.describe('Ahmad Zaini Terminal Portfolio E2E', () => {
     await expect(page.locator('.xterm-rows')).toContainText("Type 'help' to get started.");
     await expect(page.locator('.xterm-rows')).toContainText('zain@portfolio:~$');
 
-    // Type bash command sequence
-    const input = page.locator('.xterm-helper-textarea').first();
-    await input.focus();
-    await page.keyboard.type('projects');
-    await page.keyboard.press('Enter');
+    // Quick-run suggestion strip is immediately visible for non-technical visitors
+    await expect(page.getByTestId('suggestion-strip')).toContainText('about');
+    await page.getByTestId('suggestion-strip').getByRole('button', { name: 'projects', exact: true }).click();
     await expect(page.locator('.xterm-rows')).toContainText('showroom-os');
     await expect(page.locator('.xterm-rows')).toContainText('hunirasa-erp');
     await expect(page.locator('.xterm-rows')).toContainText('cloom');
+
+    // Typo produces helpful suggestion
+    const input = page.locator('.xterm-helper-textarea').first();
+    await input.focus();
+    await page.keyboard.type('porofolio about');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.xterm-rows')).toContainText('Did you mean:');
 
     // Open sanitized screenshot via command
     await page.keyboard.type('open projects/showroom-os/erp/screenshots/erp.webp');
@@ -33,8 +38,8 @@ test.describe('Ahmad Zaini Terminal Portfolio E2E', () => {
     await page.keyboard.press('Escape');
     await expect(viewer).toBeHidden();
 
-    // Switch shell to PowerShell via dropdown
-    await page.getByLabel('Select shell environment').selectOption('powershell');
+    // Switch shell to PowerShell via segmented button
+    await page.getByRole('group', { name: 'Shell environment' }).getByRole('button', { name: 'pwsh' }).click();
     await expect(page.locator('.xterm-rows')).toContainText('PS C:\\Users\\Zain>');
 
     // Run PowerShell cmdlet
@@ -44,10 +49,19 @@ test.describe('Ahmad Zaini Terminal Portfolio E2E', () => {
     await expect(page.locator('.xterm-rows')).toContainText('C:\\Users\\Zain');
   });
 
-  test('supports tabs, theme switching, accessible plain-text view, and session persistence', async ({
+  test('supports command palette, tabs, theme switching, accessible plain-text view, and persistence', async ({
     page,
   }) => {
     await page.goto('/');
+
+    // Open Command Palette and execute command
+    await page.getByRole('button', { name: 'Commands' }).click();
+    const palette = page.getByTestId('command-palette');
+    await expect(palette).toBeVisible();
+    await page.getByLabel('Filter terminal commands').fill('education');
+    await page.keyboard.press('Enter');
+    await expect(palette).toBeHidden();
+    await expect(page.locator('.xterm-rows')).toContainText('BINUS University');
 
     // Create new tab
     await page.getByRole('button', { name: 'New terminal tab' }).click();

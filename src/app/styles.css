@@ -38,18 +38,34 @@ body,
   position: relative;
 }
 
+/* Top terminal tab bar */
 .tab-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 8px;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 12px;
   background: var(--term-surface);
   border-bottom: 1px solid var(--term-border);
   font-size: 12px;
   user-select: none;
   flex-shrink: 0;
+}
+
+.tab-left-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.window-title {
+  color: var(--term-muted);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .tab-list {
@@ -67,12 +83,13 @@ body,
 .tab-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   height: 26px;
   padding: 0 10px;
   background: transparent;
   color: var(--term-muted);
   border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -81,6 +98,11 @@ body,
   background: var(--term-bg);
   color: var(--term-fg);
   border-color: var(--term-border);
+  border-bottom-color: var(--term-accent);
+}
+
+.tab-index {
+  color: var(--term-muted);
 }
 
 .tab-close {
@@ -101,19 +123,42 @@ body,
 .tab-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+.shell-segmented {
+  display: inline-flex;
+  border: 1px solid var(--term-border);
+  background: var(--term-bg);
+}
+
+.seg-btn {
+  font-family: inherit;
+  font-size: 11px;
+  background: transparent;
+  color: var(--term-muted);
+  border: none;
+  padding: 3px 9px;
+  height: 24px;
+  cursor: pointer;
+}
+
+.seg-btn.is-active {
+  background: var(--term-surface-elevated);
+  color: var(--term-accent);
+  font-weight: 700;
 }
 
 .tb-icon-btn,
 .tb-btn,
 .tb-select {
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11px;
   background: var(--term-bg);
   color: var(--term-fg);
   border: 1px solid var(--term-border);
-  padding: 3px 8px;
+  padding: 3px 9px;
   cursor: pointer;
   height: 26px;
 }
@@ -128,22 +173,27 @@ body,
 
 .tb-btn:hover,
 .tb-icon-btn:hover,
-.tb-select:hover {
+.tb-select:hover,
+.seg-btn:hover {
   border-color: var(--term-accent);
+  color: var(--term-fg);
 }
 
 .tb-btn:focus-visible,
 .tb-icon-btn:focus-visible,
 .tb-select:focus-visible,
-.tab-item:focus-visible {
+.seg-btn:focus-visible,
+.tab-item:focus-visible,
+.hint-cmd-btn:focus-visible {
   outline: 2px solid var(--term-accent);
   outline-offset: 1px;
 }
 
+/* Main terminal viewport */
 .terminal-workspace {
   flex: 1;
   min-height: 0;
-  padding: 8px 12px;
+  padding: 12px 18px 8px 18px;
   position: relative;
 }
 
@@ -161,10 +211,201 @@ body,
   height: 100%;
 }
 
+/* Bottom suggestion strip & tmux status bar */
+.status-dock {
+  flex-shrink: 0;
+  background: var(--term-surface);
+  border-top: 1px solid var(--term-border);
+  font-size: 11px;
+  user-select: none;
+}
+
+.suggestion-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--term-border);
+  background: var(--term-bg);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.suggestion-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.strip-label {
+  color: var(--term-muted);
+  white-space: nowrap;
+}
+
+.strip-items {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hint-cmd-btn {
+  font-family: inherit;
+  font-size: 11px;
+  background: var(--term-surface);
+  color: var(--term-accent);
+  border: 1px solid var(--term-border);
+  padding: 2px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hint-cmd-btn:hover {
+  background: var(--term-surface-elevated);
+  border-color: var(--term-accent);
+}
+
+.tmux-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 12px;
+  min-height: 24px;
+}
+
+.tmux-left,
+.tmux-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tmux-mode {
+  background: var(--term-accent);
+  color: var(--term-bg);
+  font-weight: 700;
+  padding: 1px 6px;
+  letter-spacing: 0.04em;
+}
+
+.tmux-segment {
+  color: var(--term-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tmux-muted,
+.tmux-hint {
+  color: var(--term-muted);
+  white-space: nowrap;
+}
+
+/* fzf-style Command Palette */
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 72px 16px 16px;
+}
+
+.palette-window {
+  width: min(680px, 100%);
+  background: var(--term-surface);
+  border: 1px solid var(--term-border);
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+}
+
+.palette-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--term-border);
+  background: var(--term-bg);
+}
+
+.palette-prompt {
+  color: var(--term-accent);
+  font-weight: 700;
+}
+
+.palette-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--term-fg);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.palette-esc-hint {
+  color: var(--term-muted);
+  border: 1px solid var(--term-border);
+  padding: 1px 5px;
+  font-size: 10px;
+}
+
+.palette-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+
+.palette-item.is-selected {
+  background: var(--term-selection);
+}
+
+.palette-cmd {
+  color: var(--term-accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.palette-desc {
+  color: var(--term-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.palette-empty {
+  padding: 12px;
+  color: var(--term-muted);
+}
+
+.palette-footer {
+  display: flex;
+  gap: 16px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--term-border);
+  color: var(--term-muted);
+  font-size: 11px;
+}
+
+/* Settings popover */
 .settings-popover {
   position: absolute;
-  top: 40px;
-  right: 8px;
+  top: 42px;
+  right: 12px;
   z-index: 40;
   width: 270px;
   background: var(--term-surface);
@@ -418,13 +659,18 @@ body,
   border: 0;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 720px) {
+  .window-title,
+  .tmux-right {
+    display: none;
+  }
+
   .terminal-workspace {
-    padding: 4px 6px;
+    padding: 6px 8px;
   }
 
   .tab-bar {
-    padding: 0 4px;
+    padding: 0 6px;
   }
 
   .tb-btn {

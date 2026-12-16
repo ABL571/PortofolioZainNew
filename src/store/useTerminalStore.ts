@@ -43,6 +43,9 @@ interface TerminalStoreState extends PersistedSlice {
   editor: EditorState | null;
   accessibleViewOpen: boolean;
   settingsOpen: boolean;
+  paletteOpen: boolean;
+  liveInput: string;
+  pendingCommand: { tabId: string; command: string; nonce: number } | null;
   focusNonce: number;
 
   createTab: (shell?: ShellType) => void;
@@ -65,6 +68,10 @@ interface TerminalStoreState extends PersistedSlice {
   saveEditorFile: (filePath: string, content: string) => { ok: boolean; error?: string };
   setAccessibleViewOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
+  setPaletteOpen: (open: boolean) => void;
+  setLiveInput: (text: string) => void;
+  dispatchCommand: (command: string) => void;
+  clearPendingCommand: () => void;
   requestTerminalFocus: () => void;
 }
 
@@ -108,6 +115,9 @@ export const useTerminalStore = create<TerminalStoreState>()(
       editor: null,
       accessibleViewOpen: false,
       settingsOpen: false,
+      paletteOpen: false,
+      liveInput: '',
+      pendingCommand: null,
       focusNonce: 0,
 
       createTab: (shell = 'bash') => {
@@ -255,6 +265,27 @@ export const useTerminalStore = create<TerminalStoreState>()(
         })),
 
       setSettingsOpen: (open) => set({ settingsOpen: open }),
+
+      setPaletteOpen: (open) =>
+        set((state) => ({
+          paletteOpen: open,
+          focusNonce: open ? state.focusNonce : state.focusNonce + 1,
+        })),
+
+      setLiveInput: (text) => set({ liveInput: text }),
+
+      dispatchCommand: (command) =>
+        set((state) => ({
+          pendingCommand: {
+            tabId: state.activeTabId,
+            command,
+            nonce: (state.pendingCommand?.nonce ?? 0) + 1,
+          },
+          paletteOpen: false,
+          focusNonce: state.focusNonce + 1,
+        })),
+
+      clearPendingCommand: () => set({ pendingCommand: null }),
 
       requestTerminalFocus: () =>
         set((state) => ({ focusNonce: state.focusNonce + 1 })),
