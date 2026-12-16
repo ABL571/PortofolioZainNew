@@ -12,9 +12,28 @@ export type ShellAction =
   | { type: 'switch-shell'; shell: ShellType }
   | { type: 'set-theme'; themeId: ThemeId }
   | { type: 'set-sound'; enabled: boolean }
-  | { type: 'set-crt'; enabled: boolean };
+  | { type: 'set-crt'; enabled: boolean }
+  | { type: 'copy-text'; label: string; text: string }
+  | { type: 'print-cv' }
+  | { type: 'shake' };
 
 export type PsObject = Record<string, string | number | boolean>;
+
+export interface DirListItem {
+  name: string;
+  type: 'dir' | 'file' | 'image';
+  size: number;
+  mode: string;
+  modifiedAt: string;
+  fullPath: string;
+}
+
+export interface SearchHit {
+  source: string;
+  category: 'project' | 'experience' | 'skill' | 'education' | 'file';
+  snippet: string;
+  runCommand: string;
+}
 
 export type TuiViewPayload =
   | { kind: 'about' }
@@ -25,7 +44,13 @@ export type TuiViewPayload =
   | { kind: 'projects-list' }
   | { kind: 'project-detail'; projectId: string }
   | { kind: 'fastfetch'; shell: ShellType }
-  | { kind: 'help'; shell: ShellType };
+  | { kind: 'help'; shell: ShellType }
+  | { kind: 'tour'; initialStep: number }
+  | { kind: 'dir-list'; cwd: string; targetPath: string; shell: ShellType; items: DirListItem[] }
+  | { kind: 'architecture'; target: 'showroom-os' | 'cloom' }
+  | { kind: 'pipeline' }
+  | { kind: 'search-results'; query: string; hits: SearchHit[] }
+  | { kind: 'mail'; initialSubject?: string };
 
 export interface CommandResult {
   stdout: string;

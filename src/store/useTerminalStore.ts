@@ -44,8 +44,11 @@ interface TerminalStoreState extends PersistedSlice {
   viewer: ViewerState | null;
   editor: EditorState | null;
   accessibleViewOpen: boolean;
+  printCvOpen: boolean;
   settingsOpen: boolean;
   paletteOpen: boolean;
+  toast: string | null;
+  shakeTick: number;
   liveInput: string;
   terminalSize: { cols: number; rows: number };
   pendingCommand: { tabId: string; command: string; nonce: number } | null;
@@ -74,8 +77,11 @@ interface TerminalStoreState extends PersistedSlice {
   closeEditor: () => void;
   saveEditorFile: (filePath: string, content: string) => { ok: boolean; error?: string };
   setAccessibleViewOpen: (open: boolean) => void;
+  setPrintCvOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setPaletteOpen: (open: boolean) => void;
+  showToast: (message: string) => void;
+  triggerShake: () => void;
   setLiveInput: (text: string) => void;
   setTerminalSize: (cols: number, rows: number) => void;
   dispatchCommand: (command: string) => void;
@@ -126,8 +132,11 @@ export const useTerminalStore = create<TerminalStoreState>()(
       viewer: null,
       editor: null,
       accessibleViewOpen: false,
+      printCvOpen: false,
       settingsOpen: false,
       paletteOpen: false,
+      toast: null,
+      shakeTick: 0,
       liveInput: '',
       terminalSize: { cols: 80, rows: 24 },
       pendingCommand: null,
@@ -286,6 +295,12 @@ export const useTerminalStore = create<TerminalStoreState>()(
           focusNonce: open ? state.focusNonce : state.focusNonce + 1,
         })),
 
+      setPrintCvOpen: (open) =>
+        set((state) => ({
+          printCvOpen: open,
+          focusNonce: open ? state.focusNonce : state.focusNonce + 1,
+        })),
+
       setSettingsOpen: (open) => set({ settingsOpen: open }),
 
       setPaletteOpen: (open) =>
@@ -293,6 +308,17 @@ export const useTerminalStore = create<TerminalStoreState>()(
           paletteOpen: open,
           focusNonce: open ? state.focusNonce : state.focusNonce + 1,
         })),
+
+      showToast: (message) => {
+        set({ toast: message });
+        setTimeout(() => {
+          if (get().toast === message) {
+            set({ toast: null });
+          }
+        }, 2600);
+      },
+
+      triggerShake: () => set((state) => ({ shakeTick: state.shakeTick + 1 })),
 
       setLiveInput: (text) => set({ liveInput: text }),
 

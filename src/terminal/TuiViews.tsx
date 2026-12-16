@@ -4,9 +4,18 @@ import { OWNER_PROFILE } from '../portfolio/profile';
 import { findProjectById, PROJECTS } from '../portfolio/projects';
 import { SKILL_GROUPS } from '../portfolio/skills';
 import type { ShellType, TuiViewPayload } from '../shell/types';
+import {
+  ArchitectureTui,
+  DirListTui,
+  ErpPipelineTui,
+  MailComposerTui,
+  SearchResultsTui,
+  TourTui,
+} from './InteractiveTuiViews';
 
 interface TuiProps {
   onRunCommand: (cmd: string) => void;
+  onCopyText?: (label: string, text: string) => void;
 }
 
 const ASCII_MONOGRAM = [
@@ -26,12 +35,14 @@ export function WelcomeBanner({
   onRunCommand: (cmd: string) => void;
 }) {
   const quickRows = [
+    { cmd: 'tour', desc: 'Guided 5-step interactive walkthrough for recruiters' },
     { cmd: 'about', desc: 'Profile summary, location & .NET ecosystem focus' },
     { cmd: 'experience', desc: 'PT Mustika Jaya Lestari, PT TRUST, Logistics & KodeKiddo' },
     { cmd: 'projects', desc: 'ShowroomOS (5 modules), HuniRasa ERP, Cloom, AI Reporting' },
+    { cmd: 'pipeline', desc: 'Interactive 6-stage Kemudi ERP vehicle pipeline simulator' },
+    { cmd: 'architecture showroom-os', desc: 'Interactive system architecture diagram (Hub -> ERP/CRM/HRIS/WMS)' },
     { cmd: 'gallery showroom-os', desc: 'Open sanitized enterprise application screenshots' },
-    { cmd: 'skills', desc: 'Languages, frameworks & enterprise domains by context' },
-    { cmd: 'contact', desc: 'Email, GitHub & LinkedIn' },
+    { cmd: 'resume --print', desc: 'Generate ATS-clean printable CV (Save as PDF)' },
     { cmd: 'help', desc: 'Full Bash & PowerShell command manual' },
   ];
 
@@ -109,9 +120,11 @@ export function WelcomeBanner({
 export function TuiViewRenderer({
   view,
   onRunCommand,
+  onCopyText,
 }: {
   view: TuiViewPayload;
   onRunCommand: (cmd: string) => void;
+  onCopyText?: (label: string, text: string) => void;
 }) {
   switch (view.kind) {
     case 'about':
@@ -123,15 +136,57 @@ export function TuiViewRenderer({
     case 'skills':
       return <SkillsTui />;
     case 'contact':
-      return <ContactTui />;
+      return <ContactTui onRunCommand={onRunCommand} onCopyText={onCopyText} />;
     case 'projects-list':
       return <ProjectsListTui onRunCommand={onRunCommand} />;
     case 'project-detail':
-      return <ProjectDetailTui projectId={view.projectId} onRunCommand={onRunCommand} />;
+      return (
+        <ProjectDetailTui
+          projectId={view.projectId}
+          onRunCommand={onRunCommand}
+          onCopyText={onCopyText}
+        />
+      );
     case 'fastfetch':
       return <FastfetchTui shell={view.shell} />;
     case 'help':
       return <HelpTui shell={view.shell} onRunCommand={onRunCommand} />;
+    case 'tour':
+      return (
+        <TourTui
+          initialStep={view.initialStep}
+          onRunCommand={onRunCommand}
+          onCopyText={onCopyText}
+        />
+      );
+    case 'dir-list':
+      return (
+        <DirListTui
+          targetPath={view.targetPath}
+          shell={view.shell}
+          items={view.items}
+          onRunCommand={onRunCommand}
+        />
+      );
+    case 'architecture':
+      return <ArchitectureTui target={view.target} onRunCommand={onRunCommand} />;
+    case 'pipeline':
+      return <ErpPipelineTui onRunCommand={onRunCommand} />;
+    case 'search-results':
+      return (
+        <SearchResultsTui
+          query={view.query}
+          hits={view.hits}
+          onRunCommand={onRunCommand}
+        />
+      );
+    case 'mail':
+      return (
+        <MailComposerTui
+          initialSubject={view.initialSubject}
+          onCopyText={onCopyText}
+        />
+      );
   }
 }
 
@@ -361,12 +416,19 @@ function ProjectsListTui({ onRunCommand }: TuiProps) {
 function ProjectDetailTui({
   projectId,
   onRunCommand,
+  onCopyText,
 }: {
   projectId: string;
   onRunCommand: (cmd: string) => void;
+  onCopyText?: (label: string, text: string) => void;
 }) {
   const project = findProjectById(projectId);
   if (!project) return null;
+
+  const shareUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/?cmd=${encodeURIComponent(`projects show ${project.id}`)}`
+      : `/?cmd=projects%20show%20${project.id}`;
 
   return (
     <div className="tui-frame">
@@ -458,13 +520,50 @@ function ProjectDetailTui({
 
         {project.screenshots.length > 0 && (
           <div className="tui-footer-actions">
-            <span className="tui-muted">Screenshots:</span>
+            <span className="tui-muted">Actions:</span>
             <button
               type="button"
               className="tui-chip"
               onClick={() => onRunCommand(`gallery ${project.id}`)}
             >
               gallery {project.id} ({project.screenshots.length})
+            </button>
+            {(project.id === 'showroom-os' || project.id === 'cloom') && (
+              <button
+                type="button"
+                className="tui-chip"
+                onClick={() => onRunCommand(`architecture ${project.id}`)}
+              >
+                architecture
+              </button>
+            )}
+            {project.id === 'showroom-os' && (
+              <button
+                type="button"
+                className="tui-chip"
+                onClick={() => onRunCommand('pipeline')}
+              >
+                ERP pipeline simulator
+              </button>
+            )}
+            <button
+              type="button"
+              className="tui-chip"
+              onClick={() => onCopyText?.(`${project.name} link`, shareUrl)}
+            >
+              copy share link
+            </button>
+          </div>
+        )}
+
+        {project.screenshots.length === 0 && (
+          <div className="tui-footer-actions">
+            <button
+              type="button"
+              className="tui-chip"
+              onClick={() => onCopyText?.(`${project.name} link`, shareUrl)}
+            >
+              copy share link
             </button>
           </div>
         )}
@@ -491,13 +590,14 @@ function ProjectDetailTui({
   );
 }
 
-function ContactTui() {
+function ContactTui({ onRunCommand, onCopyText }: TuiProps) {
   return (
     <div className="tui-frame">
       <div className="tui-frame-label">
         <span>CONTACT</span>
+        <span className="tui-frame-hint">click to copy or open directly</span>
       </div>
-      <div className="tui-body">
+      <div className="tui-body tui-stack">
         <div className="tui-kv-grid">
           <span className="tui-k">Email</span>
           <a href={`mailto:${OWNER_PROFILE.email}`}>{OWNER_PROFILE.email}</a>
@@ -509,6 +609,23 @@ function ContactTui() {
           <a href={OWNER_PROFILE.linkedinUrl} target="_blank" rel="noopener noreferrer">
             {OWNER_PROFILE.linkedinUrl}
           </a>
+        </div>
+        <div className="tui-footer-actions">
+          <button
+            type="button"
+            className="tui-chip"
+            onClick={() =>
+              onCopyText ? onCopyText('email', OWNER_PROFILE.email) : onRunCommand('copy email')
+            }
+          >
+            copy email
+          </button>
+          <button type="button" className="tui-chip" onClick={() => onRunCommand('mail')}>
+            compose email
+          </button>
+          <button type="button" className="tui-chip" onClick={() => onRunCommand('resume --print')}>
+            print / save PDF CV
+          </button>
         </div>
       </div>
     </div>
@@ -545,15 +662,19 @@ function FastfetchTui({ shell }: { shell: ShellType }) {
 
 function HelpTui({ shell, onRunCommand }: { shell: ShellType; onRunCommand: (cmd: string) => void }) {
   const portfolioCmds = [
+    ['tour', 'Guided 5-step interactive walkthrough for recruiters'],
     ['about', 'Owner profile and summary'],
     ['experience', 'Employment history'],
     ['projects', 'List featured projects'],
     ['projects show <id>', 'Open full project case study'],
+    ['architecture <id>', 'Interactive system diagram (showroom-os | cloom)'],
+    ['pipeline', 'Interactive 6-stage Kemudi ERP vehicle pipeline simulator'],
+    ['search <keyword>', 'Full-text search across portfolio (alias: rg)'],
     ['gallery <id>', 'View sanitized project screenshots'],
     ['open <path>', 'Open an image by VFS path'],
-    ['skills', 'Technical skills grouped by context'],
-    ['education', 'BINUS University background'],
-    ['contact / resume', 'Links and full plain-text CV'],
+    ['skills / education', 'Technical skills and BINUS University background'],
+    ['contact / mail / copy email', 'Links, email composer & 1-click clipboard copy'],
+    ['resume --print', 'Open ATS-clean printable CV (Save as PDF)'],
   ];
 
   const shellCmds =

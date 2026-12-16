@@ -1,6 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTerminalStore } from '../store/useTerminalStore';
 
+const SCREENSHOT_HIGHLIGHTS: Record<string, string[]> = {
+  'kemudi-erp': [
+    'Direct T-Codes (ZTOWER, VA01, MM01, ME21N, QA32, PFCG)',
+    '6-Stage VIN Storage Location Pipeline (SL01 → SL06)',
+    'MM / QM / SD / FI Modular Navigation & Role Governance',
+  ],
+  'showroom-hub': [
+    'Centralized Application Catalog (ERP, CRM, HRIS, WMS)',
+    'SSO OpenID Connect Access Terminology',
+    'Staff Access Administration Portal',
+  ],
+  'showroom-crm': [
+    'Prospect & Follow-Up Workspace',
+    'Filter Tabs (All, Unassigned, Overdue, Upcoming)',
+    'List & Pipeline View Switcher',
+  ],
+  'showroom-hris': [
+    'Weekly Shift Readiness Matrix (Showroom & Workshop)',
+    'Employee Approval Queues & ESS Portal',
+    'Access Role, Segregation of Duties & Contract Compliance',
+  ],
+  'cloom-dashboard': [
+    'Weaving Floor Machine Efficiency & Output Overview',
+    'Date-Based Operational Filtering & Shift Monitoring',
+    'Integrated Maintenance, QC Recap, Incentives & HR Training',
+  ],
+};
+
 export function ScreenshotViewer() {
   const viewer = useTerminalStore((s) => s.viewer);
   const closeViewer = useTerminalStore((s) => s.closeViewer);
@@ -157,7 +185,18 @@ export function ScreenshotViewer() {
       </div>
 
       <div className="viewer-caption" role="note">
-        <span>{current.caption}</span>
+        <div className="viewer-caption-main">
+          <span>{current.caption}</span>
+          {SCREENSHOT_HIGHLIGHTS[current.id] && (
+            <div className="viewer-highlights">
+              {SCREENSHOT_HIGHLIGHTS[current.id].map((h) => (
+                <span key={h} className="viewer-hl-tag">
+                  · {h}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
         <span className="viewer-hint">Arrows: navigate | +/-: zoom | Esc: return to terminal</span>
       </div>
     </div>

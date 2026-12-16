@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { OWNER_PROFILE } from '../portfolio/profile';
 import { PROJECTS } from '../portfolio/projects';
 import { useTerminalStore } from '../store/useTerminalStore';
@@ -8,6 +8,7 @@ import { TERMINAL_THEMES } from '../themes/themes';
 import { ScreenshotViewer } from '../viewer/ScreenshotViewer';
 import { AccessiblePortfolioModal } from './AccessiblePortfolioModal';
 import { CommandPalette } from './CommandPalette';
+import { PrintableCvModal } from './PrintableCvModal';
 import { SettingsMenu } from './SettingsMenu';
 import { StatusBar } from './StatusBar';
 import { TabBar } from './TabBar';
@@ -17,7 +18,32 @@ export function App() {
   const activeTabId = useTerminalStore((s) => s.activeTabId);
   const themeId = useTerminalStore((s) => s.themeId);
   const crtEnabled = useTerminalStore((s) => s.crtEnabled);
+  const toast = useTerminalStore((s) => s.toast);
+  const shakeTick = useTerminalStore((s) => s.shakeTick);
   const theme = TERMINAL_THEMES[themeId];
+
+  const deepLinkRanRef = useRef(false);
+  const [isShaking, setIsShaking] = useState(false);
+
+  useEffect(() => {
+    if (shakeTick === 0) return;
+    setIsShaking(true);
+    const id = window.setTimeout(() => setIsShaking(false), 450);
+    return () => window.clearTimeout(id);
+  }, [shakeTick]);
+
+  // URL Deep-Linking: ?cmd=projects+show+showroom-os
+  useEffect(() => {
+    if (deepLinkRanRef.current) return;
+    deepLinkRanRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const cmd = params.get('cmd')?.trim();
+    if (cmd && cmd.length <= 160) {
+      setTimeout(() => {
+        useTerminalStore.getState().dispatchCommand(cmd);
+      }, 60);
+    }
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -40,31 +66,41 @@ export function App() {
   }, [theme]);
 
   return (
-    <div className="terminal-shell-root">
-      <TabBar />
-      <SettingsMenu />
+    <div className={`terminal-shell-root ${isShaking ? 'shake-once' : ''}`}>
+      <div className="no-print terminal-chrome-wrap">
+        <TabBar />
+        <SettingsMenu />
 
-      <main className="terminal-workspace" aria-label="Interactive portfolio terminal">
-        {tabs.map((tab) => (
-          <TerminalPane key={tab.id} tab={tab} isActive={tab.id === activeTabId} />
-        ))}
-      </main>
+        <main className="terminal-workspace" aria-label="Interactive portfolio terminal">
+          {tabs.map((tab) => (
+            <TerminalPane key={tab.id} tab={tab} isActive={tab.id === activeTabId} />
+          ))}
+        </main>
 
-      <StatusBar />
+        <StatusBar />
+      </div>
+
       <CommandPalette />
       <ScreenshotViewer />
       <NanoEditor />
       <AccessiblePortfolioModal />
+      <PrintableCvModal />
+
+      {toast && (
+        <div className="toast-pill no-print" role="status" aria-live="polite" data-testid="toast">
+          [ok] {toast}
+        </div>
+      )}
 
       {crtEnabled && !theme.isLight && (
         <>
-          <div id="scan" aria-hidden="true" />
-          <div id="vig" aria-hidden="true" />
+          <div id="scan" className="no-print" aria-hidden="true" />
+          <div id="vig" className="no-print" aria-hidden="true" />
         </>
       )}
 
       {/* Semantic screen-reader and crawler summary */}
-      <section className="sr-only" aria-label="Portfolio summary">
+      <section className="sr-only no-print" aria-label="Portfolio summary">
         <h1>
           {OWNER_PROFILE.fullName} — {OWNER_PROFILE.positioning}
         </h1>

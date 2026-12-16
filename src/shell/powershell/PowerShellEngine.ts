@@ -10,6 +10,7 @@ import {
   runSimulatedGit,
 } from '../commands/portfolioCommands';
 import { suggestClosestCommand } from '../commands/suggest';
+import { runExtraCommand } from '../commands/extraCommands';
 import { runUiUtilityCommand } from '../commands/uiCommands';
 import { expandToken, type ParsedCommand } from '../parser/CommandParser';
 import type { CommandResult, PsObject, ShellState } from '../types';
@@ -184,6 +185,9 @@ export function executePowerShellCommand(
 
   const uiRes = runUiUtilityCommand(canonical, args);
   if (uiRes) return uiRes;
+
+  const extraRes = runExtraCommand(canonical, args, state);
+  if (extraRes) return extraRes;
 
   switch (canonical) {
     case 'bash':
@@ -376,11 +380,33 @@ export function executePowerShellCommand(
       }
 
       const dirHeader = `\n    Directory: ${posixToWindowsPath(resolved.path)}\n`;
+      const dirView: CommandResult['view'] | undefined =
+        resolved.node.type === 'dir'
+          ? {
+              kind: 'dir-list',
+              cwd: state.cwd,
+              targetPath: resolved.path,
+              shell: 'powershell',
+              items: Object.values(resolved.node.children)
+                .filter((n) => showHidden || !n.name.startsWith('.'))
+                .filter((n) => !filterRe || filterRe.test(n.name))
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((e) => ({
+                  name: e.name,
+                  type: e.type,
+                  size: e.size,
+                  mode: e.mode,
+                  modifiedAt: e.modifiedAt,
+                  fullPath: resolved.path === '/' ? `/${e.name}` : `${resolved.path}/${e.name}`,
+                })),
+            }
+          : undefined;
       return {
         stdout: objects.length > 0 ? dirHeader + formatPsTable(objects) : '',
         stderr: '',
         exitCode: 0,
         objects,
+        view: dirView,
       };
     }
     case 'get-content': {

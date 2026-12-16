@@ -111,6 +111,14 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
     }
   }, [multilinePrefix]);
 
+  const copyToClipboard = useCallback((label: string, text: string) => {
+    const store = useTerminalStore.getState();
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(() => undefined);
+    }
+    store.showToast(`Copied ${label} to clipboard`);
+  }, []);
+
   const setInputValue = useCallback((nextVal: string, nextCursor = nextVal.length) => {
     setLine(nextVal);
     setCursor(nextCursor);
@@ -239,6 +247,12 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
               store.setSoundEnabled(action.enabled);
             } else if (action.type === 'set-crt') {
               store.setCrtEnabled(action.enabled);
+            } else if (action.type === 'copy-text') {
+              copyToClipboard(action.label, action.text);
+            } else if (action.type === 'print-cv') {
+              store.setPrintCvOpen(true);
+            } else if (action.type === 'shake') {
+              store.triggerShake();
             }
           }
         }
@@ -256,7 +270,7 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
       setPromptText(buildPlainPrompt(sess.getState()));
       setInputValue('', 0);
     },
-    [tab.id, setInputValue]
+    [tab.id, setInputValue, copyToClipboard]
   );
 
   useEffect(() => {
@@ -547,6 +561,7 @@ export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
                   key={entry.id}
                   view={entry.view}
                   onRunCommand={runCommand}
+                  onCopyText={copyToClipboard}
                 />
               );
             }

@@ -3,22 +3,22 @@ import type { VirtualFileSystem } from '../filesystem/VirtualFileSystem';
 import type { ShellType } from '../shell/types';
 
 const BASH_COMMANDS = [
-  'about', 'cat', 'cd', 'clear', 'contact', 'cp', 'date', 'echo', 'education',
+  'about', 'architecture', 'cat', 'cd', 'clear', 'contact', 'copy', 'cp', 'cv', 'date', 'echo', 'education',
   'env', 'experience', 'export', 'fastfetch', 'file', 'find', 'gallery', 'git',
   'github', 'grep', 'head', 'help', 'history', 'hostname', 'less', 'linkedin',
-  'ls', 'man', 'mkdir', 'more', 'mv', 'nano', 'neofetch', 'open', 'portfolio',
-  'printf', 'projects', 'pwd', 'pwsh', 'resume', 'rm', 'rmdir', 'skills', 'sort',
-  'tail', 'touch', 'tree', 'type', 'uname', 'uniq', 'wc', 'which', 'whoami', 'xdg-open',
+  'ls', 'mail', 'man', 'mkdir', 'more', 'mv', 'nano', 'neofetch', 'open', 'ping', 'pipeline', 'portfolio',
+  'printf', 'projects', 'pwd', 'pwsh', 'resume', 'rg', 'rm', 'rmdir', 'scanlines', 'search', 'skills', 'sort',
+  'sound', 'sudo', 'tail', 'theme', 'touch', 'tour', 'tree', 'type', 'uname', 'uniq', 'wc', 'which', 'whoami', 'xdg-open',
 ];
 
 const POWERSHELL_COMMANDS = [
-  'about', 'bash', 'cat', 'cd', 'Clear-Host', 'cls', 'contact', 'Copy-Item', 'cp',
+  'about', 'architecture', 'bash', 'cat', 'cd', 'Clear-Host', 'cls', 'contact', 'copy', 'Copy-Item', 'cp', 'cv',
   'dir', 'echo', 'education', 'experience', 'fastfetch', 'gallery', 'Get-ChildItem',
   'Get-Content', 'Get-Date', 'Get-Help', 'Get-History', 'Get-Location', 'git',
-  'github', 'help', 'Invoke-Item', 'linkedin', 'ls', 'Measure-Object', 'Move-Item',
-  'mv', 'neofetch', 'New-Item', 'open', 'portfolio', 'projects', 'pwd', 'Remove-Item',
-  'resume', 'rm', 'Select-String', 'Set-Location', 'skills', 'Sort-Object', 'Test-Path',
-  'Where-Object', 'Write-Output',
+  'github', 'help', 'hostname', 'Invoke-Item', 'linkedin', 'ls', 'mail', 'md', 'Measure-Object', 'mkdir', 'Move-Item',
+  'mv', 'nano', 'neofetch', 'New-Item', 'open', 'ping', 'pipeline', 'portfolio', 'projects', 'pwd', 'Remove-Item',
+  'resume', 'rg', 'rm', 'scanlines', 'search', 'Select-String', 'Set-Location', 'skills', 'Sort-Object', 'sound',
+  'Test-Path', 'theme', 'tour', 'Where-Object', 'whoami', 'Write-Output',
 ];
 
 const PORTFOLIO_SUBCOMMANDS = [

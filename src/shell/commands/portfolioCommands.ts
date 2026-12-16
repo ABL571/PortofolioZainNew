@@ -360,6 +360,14 @@ export function runPortfolioCommand(
     case 'contact':
       return { stdout: formatContact(), stderr: '', exitCode: 0, view: { kind: 'contact' } };
     case 'resume':
+      if (args.includes('--print') || args.includes('-p') || args.includes('print') || args.includes('pdf')) {
+        return {
+          stdout: 'Opening print-ready ATS CV view...',
+          stderr: '',
+          exitCode: 0,
+          actions: [{ type: 'print-cv' }],
+        };
+      }
       return { stdout: formatResume(), stderr: '', exitCode: 0 };
     case 'github': {
       const actions: ShellAction[] = [{ type: 'open-url', url: OWNER_PROFILE.githubUrl }];

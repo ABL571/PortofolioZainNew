@@ -88,4 +88,39 @@ test.describe('Ahmad Zaini Terminal Portfolio E2E', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Accessible plain-text portfolio view' })).toBeHidden();
   });
+
+  test('supports URL deep-link, tour, interactive ERP pipeline, clickable ls, search, and printable CV', async ({
+    page,
+  }) => {
+    // Deep link directly into guided tour
+    await page.goto('/?cmd=tour');
+    const tour = page.getByTestId('tour-tui');
+    await expect(tour).toBeVisible();
+    await tour.getByRole('button', { name: 'Next →' }).click();
+    await expect(tour).toContainText('STEP 2 / 5');
+
+    // Run pipeline simulator and advance stage
+    const input = page.getByLabel('bash terminal input');
+    await input.focus();
+    await page.keyboard.type('pipeline');
+    await page.keyboard.press('Enter');
+    const pipeline = page.getByTestId('pipeline-tui');
+    await expect(pipeline).toBeVisible();
+    await pipeline.getByRole('button', { name: 'Advance Stage →' }).click();
+    await expect(pipeline).toContainText('SL02 · Quarantine QC Lot');
+
+    // Clickable ls
+    await input.focus();
+    await page.keyboard.type('ls');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('dir-list-tui')).toBeVisible();
+
+    // Printable CV modal
+    await input.focus();
+    await page.keyboard.type('resume --print');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('printable-cv-modal')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('printable-cv-modal')).toBeHidden();
+  });
 });

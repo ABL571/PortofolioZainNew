@@ -10,6 +10,7 @@ import {
   runSimulatedGit,
 } from '../commands/portfolioCommands';
 import { suggestClosestCommand } from '../commands/suggest';
+import { runExtraCommand } from '../commands/extraCommands';
 import { runUiUtilityCommand } from '../commands/uiCommands';
 import { expandToken, type ParsedCommand } from '../parser/CommandParser';
 import type { CommandResult, ShellState } from '../types';
@@ -173,6 +174,9 @@ export function executeBashCommand(
   const uiRes = runUiUtilityCommand(name, args);
   if (uiRes) return uiRes;
 
+  const extraRes = runExtraCommand(name, args, state);
+  if (extraRes) return extraRes;
+
   switch (name) {
     case 'true':
       return { stdout: '', stderr: '', exitCode: 0 };
@@ -304,6 +308,7 @@ export function executeBashCommand(
       const chunks: string[] = [];
       const errs: string[] = [];
       let code = 0;
+      let dirListView: CommandResult['view'] | undefined;
 
       for (let i = 0; i < targets.length; i++) {
         const t = targets[i];
@@ -322,6 +327,23 @@ export function executeBashCommand(
           .filter((n) => showAll || !n.name.startsWith('.'))
           .sort((a, b) => a.name.localeCompare(b.name));
 
+        if (targets.length === 1 && !longFmt && !isPipedOutput && !cmd.redirection) {
+          dirListView = {
+            kind: 'dir-list',
+            cwd: state.cwd,
+            targetPath: resolved.path,
+            shell: 'bash',
+            items: entries.map((e) => ({
+              name: e.name,
+              type: e.type,
+              size: e.size,
+              mode: e.mode,
+              modifiedAt: e.modifiedAt,
+              fullPath: resolved.path === '/' ? `/${e.name}` : `${resolved.path}/${e.name}`,
+            })),
+          };
+        }
+
         const header = targets.length > 1 ? `${t}:\n` : '';
         if (longFmt) {
           chunks.push(header + entries.map((e) => formatLongLine(e, human, colored)).join('\n'));
@@ -331,7 +353,12 @@ export function executeBashCommand(
           chunks.push(header + entries.map((e) => formatNodeName(e, colored)).join('  '));
         }
       }
-      return { stdout: chunks.filter(Boolean).join('\n\n'), stderr: errs.join('\n'), exitCode: code };
+      return {
+        stdout: chunks.filter(Boolean).join('\n\n'),
+        stderr: errs.join('\n'),
+        exitCode: code,
+        view: code === 0 ? dirListView : undefined,
+      };
     }
     case 'cat':
     case 'less':
@@ -658,7 +685,14 @@ export function executeBashCommand(
       }
       const errs: string[] = [];
       let code = 0;
+      let triggeredRootJoke = false;
       for (const t of parsed.positionals) {
+        if ((parsed.flags.has('r') || parsed.flags.has('R')) && (t === '/' || t === '/*')) {
+          triggeredRootJoke = true;
+          errs.push("rm: nice try — portfolio root '/' is mounted read-only. Experiment safely inside ~/workspace.");
+          code = 1;
+          continue;
+        }
         const res = state.vfs.remove(t, state.cwd, {
           recursive: parsed.flags.has('r') || parsed.flags.has('R'),
           force: parsed.flags.has('f'),
@@ -668,7 +702,12 @@ export function executeBashCommand(
           code = 1;
         }
       }
-      return { stdout: '', stderr: errs.join('\n'), exitCode: code };
+      return {
+        stdout: '',
+        stderr: errs.join('\n'),
+        exitCode: code,
+        actions: triggeredRootJoke ? [{ type: 'shake' }] : undefined,
+      };
     }
     case 'file': {
       if (args.length === 0) return { stdout: '', stderr: 'file: missing file operand', exitCode: 1 };

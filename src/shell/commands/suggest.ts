@@ -9,6 +9,12 @@ export interface CommandHint {
 
 export const COMMAND_CATALOG: CommandHint[] = [
   {
+    command: 'tour',
+    description: 'Guided 5-step interactive walkthrough for recruiters',
+    category: 'portfolio',
+    shells: ['bash', 'powershell'],
+  },
+  {
     command: 'about',
     description: 'Profile summary, role, location & .NET focus',
     category: 'portfolio',
@@ -83,6 +89,48 @@ export const COMMAND_CATALOG: CommandHint[] = [
   {
     command: 'resume',
     description: 'Full plain-text CV summary',
+    category: 'portfolio',
+    shells: ['bash', 'powershell'],
+  },
+  {
+    command: 'architecture showroom-os',
+    description: 'Interactive system architecture map for ShowroomOS',
+    category: 'portfolio',
+    shells: ['bash', 'powershell'],
+  },
+  {
+    command: 'architecture cloom',
+    description: 'Interactive architecture map for Cloom (PT TRUST)',
+    category: 'portfolio',
+    shells: ['bash', 'powershell'],
+  },
+  {
+    command: 'pipeline',
+    description: 'Interactive 6-stage Kemudi ERP vehicle pipeline simulator',
+    category: 'portfolio',
+    shells: ['bash', 'powershell'],
+  },
+  {
+    command: 'search erp',
+    description: 'Full-text search across experience, projects & skills',
+    category: 'portfolio',
+    shells: ['bash', 'powershell'],
+  },
+  {
+    command: 'resume --print',
+    description: 'Open ATS-clean printable CV (Save as PDF)',
+    category: 'portfolio',
+    shells: ['bash', 'powershell'],
+  },
+  {
+    command: 'mail',
+    description: 'Compose a message in terminal and open email client',
+    category: 'portfolio',
+    shells: ['bash', 'powershell'],
+  },
+  {
+    command: 'copy email',
+    description: 'Copy mynamezain33@gmail.com to clipboard',
     category: 'portfolio',
     shells: ['bash', 'powershell'],
   },
@@ -275,7 +323,7 @@ export function filterCommandHints(query: string, shell: ShellType, limit = 6): 
   const trimmed = query.trim().toLowerCase();
   const forShell = COMMAND_CATALOG.filter((c) => c.shells.includes(shell));
   if (!trimmed) {
-    const defaults = ['about', 'experience', 'projects', 'gallery showroom-os', 'skills', 'contact'];
+    const defaults = ['tour', 'about', 'experience', 'projects', 'pipeline', 'architecture showroom-os', 'gallery showroom-os'];
     return defaults
       .map((cmd) => forShell.find((c) => c.command === cmd))
       .filter((c): c is CommandHint => Boolean(c))
