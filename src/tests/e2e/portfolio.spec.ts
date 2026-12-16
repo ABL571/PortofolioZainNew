@@ -7,24 +7,30 @@ test.describe('Ahmad Zaini Terminal Portfolio E2E', () => {
     await page.goto('/');
 
     // Immediate initial output without artificial delay
-    await expect(page.locator('.xterm')).toBeVisible();
-    await expect(page.locator('.xterm-rows')).toContainText('Ahmad Zaini');
-    await expect(page.locator('.xterm-rows')).toContainText("Type 'help' to get started.");
-    await expect(page.locator('.xterm-rows')).toContainText('zain@portfolio:~$');
+    const out = page.locator('.terminal-output');
+    await expect(out).toBeVisible();
+    await expect(out).toContainText('Ahmad Zaini');
+    await expect(out).toContainText("Type 'help' to get started.");
+    await expect(page.locator('.pline')).toContainText('zain@portfolio:~$');
 
     // Quick-run suggestion strip is immediately visible for non-technical visitors
     await expect(page.getByTestId('suggestion-strip')).toContainText('about');
     await page.getByTestId('suggestion-strip').getByRole('button', { name: 'projects', exact: true }).click();
-    await expect(page.locator('.xterm-rows')).toContainText('showroom-os');
-    await expect(page.locator('.xterm-rows')).toContainText('hunirasa-erp');
-    await expect(page.locator('.xterm-rows')).toContainText('cloom');
+    await expect(out).toContainText('showroom-os');
+    await expect(out).toContainText('hunirasa-erp');
+    await expect(out).toContainText('cloom');
 
     // Typo produces helpful suggestion
-    const input = page.locator('.xterm-helper-textarea').first();
+    const input = page.getByLabel('bash terminal input');
     await input.focus();
     await page.keyboard.type('porofolio about');
     await page.keyboard.press('Enter');
-    await expect(page.locator('.xterm-rows')).toContainText('Did you mean:');
+    await expect(out).toContainText('Did you mean:');
+
+    // Inline ghost suggestion + Tab completion
+    await page.keyboard.type('cat README.md');
+    await page.keyboard.press('Enter');
+    await expect(out).toContainText('Quick Navigation');
 
     // Open sanitized screenshot via command
     await page.keyboard.type('open projects/showroom-os/erp/screenshots/erp.webp');
@@ -40,13 +46,13 @@ test.describe('Ahmad Zaini Terminal Portfolio E2E', () => {
 
     // Switch shell to PowerShell via segmented button
     await page.getByRole('group', { name: 'Shell environment' }).getByRole('button', { name: 'pwsh' }).click();
-    await expect(page.locator('.xterm-rows')).toContainText('PS C:\\Users\\Zain>');
+    await expect(page.locator('.pline')).toContainText('PS C:\\Users\\Zain>');
 
     // Run PowerShell cmdlet
-    await input.focus();
+    await page.getByLabel('powershell terminal input').focus();
     await page.keyboard.type('Get-Location');
     await page.keyboard.press('Enter');
-    await expect(page.locator('.xterm-rows')).toContainText('C:\\Users\\Zain');
+    await expect(out).toContainText('C:\\Users\\Zain');
   });
 
   test('supports command palette, tabs, theme switching, accessible plain-text view, and persistence', async ({
@@ -61,20 +67,20 @@ test.describe('Ahmad Zaini Terminal Portfolio E2E', () => {
     await page.getByLabel('Filter terminal commands').fill('education');
     await page.keyboard.press('Enter');
     await expect(palette).toBeHidden();
-    await expect(page.locator('.xterm-rows')).toContainText('BINUS University');
+    await expect(page.locator('.terminal-output')).toContainText('BINUS University');
 
     // Create new tab
     await page.getByRole('button', { name: 'New terminal tab' }).click();
     await expect(page.getByRole('tab')).toHaveCount(2);
 
-    // Open Settings and switch theme
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page.getByLabel('Theme').selectOption('tokyo-night');
-    await page.getByRole('button', { name: 'Done' }).click();
+    // Cycle theme via statusbar thm button
+    await page.getByRole('button', { name: /thm:/ }).click();
+    await expect(page.getByRole('button', { name: 'thm:green' })).toBeVisible();
 
     // Reload and verify session persistence
     await page.reload();
     await expect(page.getByRole('tab')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'thm:green' })).toBeVisible();
 
     // Toggle accessible plain-text view
     await page.getByRole('button', { name: 'Plain Text' }).click();

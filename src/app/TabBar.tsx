@@ -1,10 +1,15 @@
 import { useTerminalStore } from '../store/useTerminalStore';
+import { TERMINAL_THEMES } from '../themes/themes';
 
 export function TabBar() {
   const tabs = useTerminalStore((s) => s.tabs);
   const activeTabId = useTerminalStore((s) => s.activeTabId);
   const settingsOpen = useTerminalStore((s) => s.settingsOpen);
   const accessibleViewOpen = useTerminalStore((s) => s.accessibleViewOpen);
+  const themeId = useTerminalStore((s) => s.themeId);
+  const soundEnabled = useTerminalStore((s) => s.soundEnabled);
+  const crtEnabled = useTerminalStore((s) => s.crtEnabled);
+  const terminalSize = useTerminalStore((s) => s.terminalSize);
 
   const createTab = useTerminalStore((s) => s.createTab);
   const closeTab = useTerminalStore((s) => s.closeTab);
@@ -13,6 +18,10 @@ export function TabBar() {
   const setSettingsOpen = useTerminalStore((s) => s.setSettingsOpen);
   const setAccessibleViewOpen = useTerminalStore((s) => s.setAccessibleViewOpen);
   const setPaletteOpen = useTerminalStore((s) => s.setPaletteOpen);
+  const cycleTheme = useTerminalStore((s) => s.cycleTheme);
+  const setSoundEnabled = useTerminalStore((s) => s.setSoundEnabled);
+  const setCrtEnabled = useTerminalStore((s) => s.setCrtEnabled);
+  const dispatchKeyAction = useTerminalStore((s) => s.dispatchKeyAction);
 
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
   const activeShell = activeTab?.shell ?? 'bash';
@@ -21,7 +30,7 @@ export function TabBar() {
     <header className="tab-bar" role="banner">
       <div className="tab-left-group">
         <span className="window-title" aria-hidden="true">
-          zain@portfolio
+          zain@portfolio — /dev/pts/{tabs.findIndex((t) => t.id === activeTab?.id)}
         </span>
         <div className="tab-list" role="tablist" aria-label="Terminal sessions">
           {tabs.map((tab, idx) => {
@@ -61,7 +70,7 @@ export function TabBar() {
           })}
           <button
             type="button"
-            className="tb-icon-btn"
+            className="sbtn"
             onClick={() => createTab(activeShell)}
             aria-label="New terminal tab"
             title="New terminal tab"
@@ -94,7 +103,49 @@ export function TabBar() {
 
         <button
           type="button"
-          className="tb-btn"
+          className="sbtn sb-hide-sm"
+          onClick={() => dispatchKeyAction('tab')}
+          title="Tab completion"
+        >
+          ⇥tab
+        </button>
+        <button
+          type="button"
+          className="sbtn sb-hide-sm"
+          onClick={() => dispatchKeyAction('hist-up')}
+          title="Previous command"
+          aria-label="Previous command"
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          className="sbtn sb-hide-sm"
+          onClick={() => setSoundEnabled(!soundEnabled)}
+          title="Keypress sounds (opt-in)"
+        >
+          snd:{soundEnabled ? 'on' : 'off'}
+        </button>
+        <button
+          type="button"
+          className="sbtn sb-hide-sm"
+          onClick={() => setCrtEnabled(!crtEnabled)}
+          title="CRT scanline overlay"
+        >
+          crt:{crtEnabled ? 'on' : 'off'}
+        </button>
+        <button
+          type="button"
+          className="sbtn"
+          onClick={cycleTheme}
+          title="Cycle terminal theme"
+        >
+          thm:{TERMINAL_THEMES[themeId].shortName}
+        </button>
+
+        <button
+          type="button"
+          className="sbtn"
           onClick={() => setPaletteOpen(true)}
           title="Open command palette (Ctrl+K)"
         >
@@ -103,7 +154,7 @@ export function TabBar() {
 
         <button
           type="button"
-          className="tb-btn"
+          className="sbtn"
           onClick={() => setAccessibleViewOpen(!accessibleViewOpen)}
           aria-expanded={accessibleViewOpen}
         >
@@ -112,12 +163,16 @@ export function TabBar() {
 
         <button
           type="button"
-          className="tb-btn"
+          className="sbtn"
           onClick={() => setSettingsOpen(!settingsOpen)}
           aria-expanded={settingsOpen}
         >
           Settings
         </button>
+
+        <span className="sb-size sb-hide-sm" aria-hidden="true">
+          {terminalSize.cols}×{terminalSize.rows}
+        </span>
       </div>
     </header>
   );

@@ -36,19 +36,9 @@ export function StatusBar() {
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="tmux-bar">
-        <div className="tmux-left">
-          <span className="tmux-mode">{shell === 'bash' ? 'BASH' : 'PWSH'}</span>
-          <span className="tmux-segment">{cwdDisplay}</span>
-          <span className="tmux-segment tmux-muted">git:main</span>
-        </div>
-        <div className="tmux-right">
-          <span className="tmux-hint">Tab / → accept</span>
-          <span className="tmux-hint">↑↓ history</span>
-          <span className="tmux-hint">Ctrl+K commands</span>
-        </div>
+        <span className="strip-meta">
+          {cwdDisplay} · Tab/→ complete · Ctrl+K
+        </span>
       </div>
     </footer>
   );

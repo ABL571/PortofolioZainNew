@@ -10,6 +10,7 @@ import {
   runSimulatedGit,
 } from '../commands/portfolioCommands';
 import { suggestClosestCommand } from '../commands/suggest';
+import { runUiUtilityCommand } from '../commands/uiCommands';
 import { expandToken, type ParsedCommand } from '../parser/CommandParser';
 import type { CommandResult, ShellState } from '../types';
 import {
@@ -168,6 +169,9 @@ export function executeBashCommand(
   if (PORTFOLIO_ALIAS_COMMANDS.has(name)) {
     return runPortfolioCommand(name, args, state);
   }
+
+  const uiRes = runUiUtilityCommand(name, args);
+  if (uiRes) return uiRes;
 
   switch (name) {
     case 'true':

@@ -1,12 +1,20 @@
 :root {
   --term-bg: #0D1117;
-  --term-surface: #161B22;
-  --term-surface-elevated: #1C2128;
+  --term-surface: #11161E;
+  --term-surface-elevated: #161B22;
   --term-border: #30363D;
+  --term-line: rgba(121, 192, 255, 0.16);
   --term-fg: #C9D1D9;
+  --term-bright: #F0F6FC;
   --term-muted: #8B949E;
+  --term-dimmer: #3B434E;
   --term-accent: #79C0FF;
+  --term-green: #7EE787;
+  --term-yellow: #E3B341;
+  --term-red: #F85149;
+  --term-purple: #D2A8FF;
   --term-selection: #264F78;
+  --term-glow: rgba(121, 192, 255, 0.08);
 }
 
 *,
@@ -24,47 +32,56 @@ body,
   height: 100%;
   background: var(--term-bg);
   color: var(--term-fg);
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: clamp(12.5px, 10px + 0.4vw, 15px);
+  line-height: 1.5;
+  text-shadow: 0 0 6px var(--term-glow);
+  -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 
-.terminal-shell-root {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100dvh;
-  background: var(--term-bg);
-  color: var(--term-fg);
-  position: relative;
+::selection {
+  background: var(--term-fg);
+  color: var(--term-bg);
+  text-shadow: none;
 }
 
-/* Top terminal tab bar */
-.tab-bar {
+.terminal-shell-root {
+  position: fixed;
+  inset: 0;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  background: var(--term-bg);
+  color: var(--term-fg);
+}
+
+/* Razor-thin ttyblog-style statusbar */
+.tab-bar {
+  flex: none;
+  display: flex;
   justify-content: space-between;
-  gap: 10px;
-  min-height: 38px;
-  padding: 0 12px;
-  background: var(--term-surface);
-  border-bottom: 1px solid var(--term-border);
-  font-size: 12px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  font-size: 0.78em;
+  color: var(--term-muted);
+  border-bottom: 1px solid var(--term-line);
+  background: var(--term-bg);
   user-select: none;
-  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .tab-left-group {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
   overflow: hidden;
 }
 
 .window-title {
   color: var(--term-muted);
-  font-weight: 700;
-  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
@@ -83,22 +100,17 @@ body,
 .tab-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 10px;
-  background: transparent;
+  gap: 4px;
+  padding: 1px 7px;
   color: var(--term-muted);
   border: 1px solid transparent;
-  border-bottom: 2px solid transparent;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .tab-item.is-active {
-  background: var(--term-bg);
-  color: var(--term-fg);
-  border-color: var(--term-border);
-  border-bottom-color: var(--term-accent);
+  color: var(--term-bright);
+  border-color: var(--term-line);
 }
 
 .tab-index {
@@ -112,7 +124,7 @@ body,
   cursor: pointer;
   padding: 0 2px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1;
 }
 
@@ -129,104 +141,270 @@ body,
 
 .shell-segmented {
   display: inline-flex;
-  border: 1px solid var(--term-border);
-  background: var(--term-bg);
+  border: 1px solid var(--term-line);
 }
 
 .seg-btn {
   font-family: inherit;
-  font-size: 11px;
+  font-size: inherit;
   background: transparent;
   color: var(--term-muted);
   border: none;
-  padding: 3px 9px;
-  height: 24px;
+  padding: 1px 7px;
   cursor: pointer;
 }
 
 .seg-btn.is-active {
-  background: var(--term-surface-elevated);
   color: var(--term-accent);
+  background: var(--term-surface-elevated);
   font-weight: 700;
 }
 
-.tb-icon-btn,
+.sbtn {
+  font-family: inherit;
+  font-size: inherit;
+  background: transparent;
+  color: var(--term-muted);
+  border: 1px solid transparent;
+  padding: 1px 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sbtn:hover {
+  color: var(--term-fg);
+  border-color: var(--term-line);
+  text-shadow: none;
+}
+
+.sb-size {
+  color: var(--term-muted);
+}
+
 .tb-btn,
 .tb-select {
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   background: var(--term-bg);
   color: var(--term-fg);
   border: 1px solid var(--term-border);
-  padding: 3px 9px;
+  padding: 3px 8px;
   cursor: pointer;
   height: 26px;
 }
 
-.tb-icon-btn {
-  width: 26px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .tb-btn:hover,
-.tb-icon-btn:hover,
-.tb-select:hover,
-.seg-btn:hover {
+.tb-select:hover {
   border-color: var(--term-accent);
-  color: var(--term-fg);
 }
 
-.tb-btn:focus-visible,
-.tb-icon-btn:focus-visible,
-.tb-select:focus-visible,
+.sbtn:focus-visible,
 .seg-btn:focus-visible,
 .tab-item:focus-visible,
-.hint-cmd-btn:focus-visible {
-  outline: 2px solid var(--term-accent);
+.tb-btn:focus-visible,
+.hint-cmd-btn:focus-visible,
+.inline-cmd-link:focus-visible {
+  outline: 1px solid var(--term-accent);
   outline-offset: 1px;
 }
 
-/* Main terminal viewport */
+/* Main scrollable terminal buffer */
 .terminal-workspace {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
-  padding: 12px 18px 8px 18px;
-  position: relative;
+  display: flex;
+  flex-direction: column;
 }
 
 .terminal-pane {
-  width: 100%;
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.terminal-canvas {
-  width: 100%;
-  height: 100%;
+.terminal-output {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px 18px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--term-dimmer) transparent;
 }
 
-.xterm {
-  height: 100%;
+.terminal-output::-webkit-scrollbar {
+  width: 8px;
 }
 
-/* Bottom suggestion strip & tmux status bar */
+.terminal-output::-webkit-scrollbar-thumb {
+  background: var(--term-dimmer);
+}
+
+.ln {
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-height: 1.5em;
+}
+
+.sp {
+  height: 0.55em;
+}
+
+.ps1 {
+  color: var(--term-bright);
+  font-weight: 700;
+}
+
+/* ANSI span classes */
+.c-bold {
+  font-weight: 700;
+  color: var(--term-bright);
+}
+
+.c-blue {
+  color: var(--term-accent);
+}
+
+.c-green {
+  color: var(--term-green);
+}
+
+.c-yellow {
+  color: var(--term-yellow);
+}
+
+.c-red {
+  color: var(--term-red);
+}
+
+.c-purple {
+  color: var(--term-purple);
+}
+
+.c-muted {
+  color: var(--term-muted);
+}
+
+.c-fg {
+  color: var(--term-fg);
+}
+
+.terminal-output a {
+  color: var(--term-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.terminal-output a:hover {
+  background: var(--term-fg);
+  color: var(--term-bg);
+  text-shadow: none;
+}
+
+.inline-cmd-link {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.inline-cmd-link:hover {
+  background: var(--term-accent);
+  color: var(--term-bg);
+  text-decoration: none;
+  text-shadow: none;
+}
+
+/* Prompt line (#pline) with 1.06s VT102 cursor & ghost pop */
+.pline {
+  flex: none;
+  position: relative;
+  padding: 9px 18px 10px;
+  border-top: 1px dashed var(--term-line);
+  white-space: pre-wrap;
+  word-break: break-all;
+  min-height: 2.6em;
+}
+
+.pline.flick {
+  animation: lflick 0.34s linear;
+}
+
+@keyframes lflick {
+  0% { opacity: 0.35; }
+  30% { opacity: 1; }
+  50% { opacity: 0.45; }
+  70% { opacity: 1; }
+}
+
+.cur {
+  background: var(--term-fg);
+  color: var(--term-bg);
+  text-shadow: none;
+  animation: blink 1.06s step-end infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.ghost {
+  color: var(--term-muted);
+  opacity: 0.72;
+}
+
+.ghost.pop {
+  animation: gflick 0.3s steps(4) both;
+}
+
+@keyframes gflick {
+  0% { opacity: 0; }
+  30% { opacity: 0.9; }
+  45% { opacity: 0.15; }
+  62% { opacity: 0.8; }
+  78% { opacity: 0.25; }
+  100% { opacity: 0.72; }
+}
+
+.kbd-input {
+  position: absolute;
+  left: 18px;
+  bottom: 6px;
+  width: 75%;
+  height: 1.7em;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: transparent;
+  font-size: 16px;
+  caret-color: transparent;
+  pointer-events: none;
+}
+
+/* Bottom suggestion strip */
 .status-dock {
-  flex-shrink: 0;
-  background: var(--term-surface);
-  border-top: 1px solid var(--term-border);
-  font-size: 11px;
+  flex: none;
+  border-top: 1px solid var(--term-line);
+  background: var(--term-bg);
+  font-size: 0.78em;
   user-select: none;
 }
 
 .suggestion-strip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
-  border-bottom: 1px solid var(--term-border);
-  background: var(--term-bg);
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 18px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -244,68 +422,180 @@ body,
   display: flex;
   align-items: center;
   gap: 6px;
+  flex: 1;
 }
 
 .hint-cmd-btn {
   font-family: inherit;
-  font-size: 11px;
-  background: var(--term-surface);
+  font-size: inherit;
+  background: transparent;
   color: var(--term-accent);
-  border: 1px solid var(--term-border);
-  padding: 2px 8px;
+  border: 1px solid var(--term-line);
+  padding: 1px 7px;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .hint-cmd-btn:hover {
-  background: var(--term-surface-elevated);
-  border-color: var(--term-accent);
-}
-
-.tmux-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 3px 12px;
-  min-height: 24px;
-}
-
-.tmux-left,
-.tmux-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.tmux-mode {
   background: var(--term-accent);
   color: var(--term-bg);
-  font-weight: 700;
-  padding: 1px 6px;
-  letter-spacing: 0.04em;
+  text-shadow: none;
 }
 
-.tmux-segment {
-  color: var(--term-fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tmux-muted,
-.tmux-hint {
+.strip-meta {
   color: var(--term-muted);
   white-space: nowrap;
 }
 
-/* fzf-style Command Palette */
+/* Markdown rendering (ttyblog style) */
+.mdwrap {
+  max-width: 84ch;
+}
+
+.mh1 {
+  font-size: 1.32em;
+  color: var(--term-yellow);
+  margin: 0.35em 0 0.5em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.mh1::after {
+  content: "";
+  display: block;
+  height: 1px;
+  background: linear-gradient(90deg, var(--term-muted), transparent);
+  margin-top: 5px;
+}
+
+.mh2 {
+  font-size: 1.1em;
+  color: var(--term-bright);
+  margin: 1.1em 0 0.3em;
+  font-weight: 700;
+}
+
+.mh2::before {
+  content: "## ";
+  color: var(--term-muted);
+}
+
+.mh3 {
+  font-size: 1em;
+  color: var(--term-bright);
+  margin: 0.95em 0 0.25em;
+  font-weight: 700;
+}
+
+.mh3::before {
+  content: "### ";
+  color: var(--term-muted);
+}
+
+.mp {
+  margin: 0.45em 0;
+  line-height: 1.6;
+}
+
+.mul,
+.mol {
+  margin: 0.4em 0;
+  padding-left: 1.5em;
+}
+
+.mul > li,
+.mol > li {
+  margin: 0.2em 0;
+  line-height: 1.55;
+}
+
+.mul li::marker,
+.mol li::marker {
+  color: var(--term-muted);
+}
+
+.scrollx {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.mcode {
+  background: rgba(120, 255, 150, 0.04);
+  border: 1px solid var(--term-line);
+  padding: 0.6em 0.9em;
+  margin: 0.7em 0;
+  overflow-x: auto;
+  font-size: 0.93em;
+  line-height: 1.55;
+  white-space: pre;
+}
+
+.mcode .lang {
+  display: block;
+  color: var(--term-muted);
+  font-size: 0.72em;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.25em;
+}
+
+.ic {
+  background: var(--term-dimmer);
+  color: var(--term-bright);
+  padding: 0 0.35em;
+  border-radius: 2px;
+}
+
+.mq {
+  border-left: 3px solid var(--term-muted);
+  margin: 0.7em 0;
+  padding: 0.1em 0 0.1em 1em;
+  opacity: 0.92;
+  font-style: italic;
+}
+
+.mhr {
+  border: none;
+  border-top: 1px dashed var(--term-muted);
+  margin: 1em 0;
+}
+
+/* Optional subtle CRT scanline & vignette overlay */
+#scan {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.14) 0 1px,
+    transparent 1px 3px
+  );
+  animation: crtb 5s steps(8) infinite;
+}
+
+#vig {
+  position: fixed;
+  inset: 0;
+  z-index: 36;
+  pointer-events: none;
+  background: radial-gradient(
+    115% 100% at 50% 42%,
+    transparent 62%,
+    rgba(0, 0, 0, 0.42) 100%
+  );
+}
+
+@keyframes crtb {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 0.55; }
+}
+
+/* Command Palette */
 .palette-backdrop {
   position: fixed;
   inset: 0;
   z-index: 65;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.65);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -404,9 +694,9 @@ body,
 /* Settings popover */
 .settings-popover {
   position: absolute;
-  top: 42px;
+  top: 34px;
   right: 12px;
-  z-index: 40;
+  z-index: 45;
   width: 270px;
   background: var(--term-surface);
   border: 1px solid var(--term-border);
@@ -659,28 +949,35 @@ body,
   border: 0;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .window-title,
-  .tmux-right {
+  .sb-hide-sm,
+  .strip-meta {
     display: none;
   }
 
-  .terminal-workspace {
-    padding: 6px 8px;
+  .terminal-output {
+    padding: 10px 12px 8px;
+  }
+
+  .pline {
+    padding: 8px 12px;
+  }
+
+  .suggestion-strip {
+    padding: 5px 12px;
   }
 
   .tab-bar {
-    padding: 0 6px;
-  }
-
-  .tb-btn {
-    padding: 3px 6px;
+    padding: 4px 8px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  #scan,
+  .ghost.pop,
+  .pline.flick,
+  .cur {
     animation: none !important;
-    transition: none !important;
   }
 }

@@ -10,6 +10,7 @@ import {
   runSimulatedGit,
 } from '../commands/portfolioCommands';
 import { suggestClosestCommand } from '../commands/suggest';
+import { runUiUtilityCommand } from '../commands/uiCommands';
 import { expandToken, type ParsedCommand } from '../parser/CommandParser';
 import type { CommandResult, PsObject, ShellState } from '../types';
 
@@ -179,6 +180,9 @@ export function executePowerShellCommand(
   if (PORTFOLIO_ALIAS_COMMANDS.has(canonical)) {
     return runPortfolioCommand(canonical, args, state);
   }
+
+  const uiRes = runUiUtilityCommand(canonical, args);
+  if (uiRes) return uiRes;
 
   switch (canonical) {
     case 'bash':

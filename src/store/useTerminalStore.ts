@@ -7,7 +7,7 @@ import {
 } from '../filesystem/VirtualFileSystem';
 import type { ProjectScreenshot } from '../portfolio/types';
 import type { ShellType } from '../shell/types';
-import type { ThemeId } from '../themes/themes';
+import { THEME_ORDER, type ThemeId } from '../themes/themes';
 
 export interface TerminalTabState {
   id: string;
@@ -34,6 +34,8 @@ interface PersistedSlice {
   history: string[];
   themeId: ThemeId;
   fontSize: number;
+  soundEnabled: boolean;
+  crtEnabled: boolean;
   workspaceSnapshot: PersistedWorkspaceSnapshot | null;
 }
 
@@ -45,7 +47,9 @@ interface TerminalStoreState extends PersistedSlice {
   settingsOpen: boolean;
   paletteOpen: boolean;
   liveInput: string;
+  terminalSize: { cols: number; rows: number };
   pendingCommand: { tabId: string; command: string; nonce: number } | null;
+  pendingKeyAction: { tabId: string; action: 'tab' | 'hist-up'; nonce: number } | null;
   focusNonce: number;
 
   createTab: (shell?: ShellType) => void;
@@ -59,6 +63,9 @@ interface TerminalStoreState extends PersistedSlice {
   resetWorkspace: () => void;
   resetAllSession: () => void;
   setTheme: (themeId: ThemeId) => void;
+  cycleTheme: () => void;
+  setSoundEnabled: (enabled: boolean) => void;
+  setCrtEnabled: (enabled: boolean) => void;
   setFontSize: (fontSize: number) => void;
   openViewer: (screenshots: ProjectScreenshot[], initialIndex: number) => void;
   closeViewer: () => void;
@@ -70,8 +77,11 @@ interface TerminalStoreState extends PersistedSlice {
   setSettingsOpen: (open: boolean) => void;
   setPaletteOpen: (open: boolean) => void;
   setLiveInput: (text: string) => void;
+  setTerminalSize: (cols: number, rows: number) => void;
   dispatchCommand: (command: string) => void;
   clearPendingCommand: () => void;
+  dispatchKeyAction: (action: 'tab' | 'hist-up') => void;
+  clearPendingKeyAction: () => void;
   requestTerminalFocus: () => void;
 }
 
@@ -109,6 +119,8 @@ export const useTerminalStore = create<TerminalStoreState>()(
       history: [],
       themeId: 'default-dark',
       fontSize: 14,
+      soundEnabled: false,
+      crtEnabled: true,
       workspaceSnapshot: null,
       vfs: sharedVfs,
       viewer: null,
@@ -117,7 +129,9 @@ export const useTerminalStore = create<TerminalStoreState>()(
       settingsOpen: false,
       paletteOpen: false,
       liveInput: '',
+      terminalSize: { cols: 80, rows: 24 },
       pendingCommand: null,
+      pendingKeyAction: null,
       focusNonce: 0,
 
       createTab: (shell = 'bash') => {
@@ -222,6 +236,14 @@ export const useTerminalStore = create<TerminalStoreState>()(
       },
 
       setTheme: (themeId) => set({ themeId }),
+      cycleTheme: () => {
+        const curr = get().themeId;
+        const idx = THEME_ORDER.indexOf(curr);
+        const next = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
+        set({ themeId: next });
+      },
+      setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
+      setCrtEnabled: (crtEnabled) => set({ crtEnabled }),
       setFontSize: (fontSize) =>
         set({ fontSize: Math.min(20, Math.max(11, fontSize)) }),
 
@@ -274,6 +296,8 @@ export const useTerminalStore = create<TerminalStoreState>()(
 
       setLiveInput: (text) => set({ liveInput: text }),
 
+      setTerminalSize: (cols, rows) => set({ terminalSize: { cols, rows } }),
+
       dispatchCommand: (command) =>
         set((state) => ({
           pendingCommand: {
@@ -287,6 +311,18 @@ export const useTerminalStore = create<TerminalStoreState>()(
 
       clearPendingCommand: () => set({ pendingCommand: null }),
 
+      dispatchKeyAction: (action) =>
+        set((state) => ({
+          pendingKeyAction: {
+            tabId: state.activeTabId,
+            action,
+            nonce: (state.pendingKeyAction?.nonce ?? 0) + 1,
+          },
+          focusNonce: state.focusNonce + 1,
+        })),
+
+      clearPendingKeyAction: () => set({ pendingKeyAction: null }),
+
       requestTerminalFocus: () =>
         set((state) => ({ focusNonce: state.focusNonce + 1 })),
     }),
@@ -299,6 +335,8 @@ export const useTerminalStore = create<TerminalStoreState>()(
         history: state.history,
         themeId: state.themeId,
         fontSize: state.fontSize,
+        soundEnabled: state.soundEnabled,
+        crtEnabled: state.crtEnabled,
         workspaceSnapshot: state.workspaceSnapshot,
       }),
       onRehydrateStorage: () => (state) => {

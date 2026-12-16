@@ -16,6 +16,7 @@ export function App() {
   const tabs = useTerminalStore((s) => s.tabs);
   const activeTabId = useTerminalStore((s) => s.activeTabId);
   const themeId = useTerminalStore((s) => s.themeId);
+  const crtEnabled = useTerminalStore((s) => s.crtEnabled);
   const theme = TERMINAL_THEMES[themeId];
 
   useEffect(() => {
@@ -24,10 +25,18 @@ export function App() {
     root.style.setProperty('--term-surface', theme.ui.surface);
     root.style.setProperty('--term-surface-elevated', theme.ui.surfaceElevated);
     root.style.setProperty('--term-border', theme.ui.border);
+    root.style.setProperty('--term-line', theme.ui.line);
     root.style.setProperty('--term-fg', theme.ui.foreground);
+    root.style.setProperty('--term-bright', theme.ui.bright);
     root.style.setProperty('--term-muted', theme.ui.muted);
+    root.style.setProperty('--term-dimmer', theme.ui.dimmer);
     root.style.setProperty('--term-accent', theme.ui.accent);
+    root.style.setProperty('--term-green', theme.ui.green);
+    root.style.setProperty('--term-yellow', theme.ui.yellow);
+    root.style.setProperty('--term-red', theme.ui.red);
+    root.style.setProperty('--term-purple', theme.ui.purple);
     root.style.setProperty('--term-selection', theme.ui.selection);
+    root.style.setProperty('--term-glow', theme.ui.glow);
   }, [theme]);
 
   return (
@@ -46,6 +55,13 @@ export function App() {
       <ScreenshotViewer />
       <NanoEditor />
       <AccessiblePortfolioModal />
+
+      {crtEnabled && !theme.isLight && (
+        <>
+          <div id="scan" aria-hidden="true" />
+          <div id="vig" aria-hidden="true" />
+        </>
+      )}
 
       {/* Semantic screen-reader and crawler summary */}
       <section className="sr-only" aria-label="Portfolio summary">

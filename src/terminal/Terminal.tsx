@@ -1,11 +1,18 @@
-import '@xterm/xterm/css/xterm.css';
-import { FitAddon } from '@xterm/addon-fit';
-import { WebLinksAddon } from '@xterm/addon-web-links';
-import { Terminal as XTerm } from '@xterm/xterm';
-import { useEffect, useRef } from 'react';
-import { ANSI } from '../shell/ansi';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
+import { getInlineGhostSuggestion } from '../shell/commands/suggest';
+import { buildPlainPrompt } from '../shell/ShellEngine';
 import { useTerminalStore, type TerminalTabState } from '../store/useTerminalStore';
-import { TERMINAL_THEMES } from '../themes/themes';
+import { completeInput } from './Autocomplete';
+import { AnsiText } from './ansiRenderer';
+import { MarkdownView } from './markdown';
+import { playTerminalSound } from './sound';
 import { buildInitialBanner, TerminalSession } from './TerminalSession';
 
 interface TerminalPaneProps {
@@ -13,320 +20,614 @@ interface TerminalPaneProps {
   isActive: boolean;
 }
 
-function toCrlf(text: string): string {
-  return text.replace(/\r?\n/g, '\r\n');
+type OutputEntry =
+  | { id: string; kind: 'banner'; text: string }
+  | { id: string; kind: 'prompt-echo'; prompt: string; command: string; interrupted?: boolean }
+  | { id: string; kind: 'stdout'; text: string; interactive?: boolean }
+  | { id: string; kind: 'markdown'; text: string }
+  | { id: string; kind: 'stderr'; text: string }
+  | { id: string; kind: 'info'; text: string }
+  | { id: string; kind: 'spacer' };
+
+function uid(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function isStandaloneMarkdownCat(cmdText: string): boolean {
+  const trimmed = cmdText.trim();
+  if (/[|>;]/.test(trimmed)) return false;
+  const parts = trimmed.split(/\s+/);
+  if (parts.length !== 2) return false;
+  const cmd = parts[0].toLowerCase();
+  if (!['cat', 'less', 'more', 'get-content', 'gc'].includes(cmd)) return false;
+  return parts[1].toLowerCase().endsWith('.md');
+}
+
+function hasUnclosedQuotesOrSlash(text: string): boolean {
+  let inSingle = false;
+  let inDouble = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '\\' && !inSingle && i + 1 < text.length) {
+      i++;
+      continue;
+    }
+    if (ch === "'" && !inDouble) inSingle = !inSingle;
+    else if (ch === '"' && !inSingle) inDouble = !inDouble;
+  }
+  return inSingle || inDouble || /\\$/.test(text);
 }
 
 export function TerminalPane({ tab, isActive }: TerminalPaneProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const xtermRef = useRef<XTerm | null>(null);
-  const fitRef = useRef<FitAddon | null>(null);
+  const outRef = useRef<HTMLDivElement | null>(null);
+  const plineRef = useRef<HTMLDivElement | null>(null);
+  const kbdRef = useRef<HTMLInputElement | null>(null);
   const sessionRef = useRef<TerminalSession | null>(null);
-  const runExternalRef = useRef<((cmd: string) => void) | null>(null);
-  const composingRef = useRef(false);
+  const prevShellRef = useRef(tab.shell);
 
-  const themeId = useTerminalStore((s) => s.themeId);
+  const [entries, setEntries] = useState<OutputEntry[]>(() => [
+    { id: 'banner-0', kind: 'banner', text: buildInitialBanner(tab.shell) },
+    { id: 'spacer-0', kind: 'spacer' },
+  ]);
+  const [line, setLine] = useState('');
+  const [cursor, setCursor] = useState(0);
+  const [multilinePrefix, setMultilinePrefix] = useState('');
+  const [promptText, setPromptText] = useState(() =>
+    tab.shell === 'powershell' ? 'PS C:\\Users\\Zain> ' : 'zain@portfolio:~$ '
+  );
+  const [reverseMode, setReverseMode] = useState(false);
+  const [reverseQuery, setReverseQuery] = useState('');
+  const [reverseMatchIdx, setReverseMatchIdx] = useState<number | undefined>(undefined);
+  const [flickTick, setFlickTick] = useState(0);
+
   const fontSize = useTerminalStore((s) => s.fontSize);
   const focusNonce = useTerminalStore((s) => s.focusNonce);
   const history = useTerminalStore((s) => s.history);
+  const soundEnabled = useTerminalStore((s) => s.soundEnabled);
   const pendingCommand = useTerminalStore((s) => s.pendingCommand);
+  const pendingKeyAction = useTerminalStore((s) => s.pendingKeyAction);
 
-  // Sync shell / history changes into live session
-  useEffect(() => {
-    const session = sessionRef.current;
-    if (!session) return;
-    const prevShell = session.getState().shell;
-    session.updateConfig(tab.shell, history);
-    if (prevShell !== tab.shell && xtermRef.current) {
-      const term = xtermRef.current;
-      session.inputHandler.reset();
-      useTerminalStore.getState().setLiveInput('');
-      term.write(`\r\x1b[2K${ANSI.muted}Switched shell to ${tab.shell}${ANSI.reset}\r\n`);
-      renderLine(term, session, '', 0);
-    }
-  }, [tab.shell, history]);
-
-  // Execute commands dispatched from the Quick Command Bar or Ctrl+K Command Palette
-  useEffect(() => {
-    if (!pendingCommand || pendingCommand.tabId !== tab.id) return;
-    const cmd = pendingCommand.command;
-    useTerminalStore.getState().clearPendingCommand();
-    runExternalRef.current?.(cmd);
-  }, [pendingCommand, tab.id]);
-
-  // Update theme and font size live
-  useEffect(() => {
-    const term = xtermRef.current;
-    if (!term) return;
-    term.options.theme = TERMINAL_THEMES[themeId].xterm;
-    term.options.fontSize = fontSize;
-    try {
-      fitRef.current?.fit();
-    } catch {
-      // Ignore fit during unmount
-    }
-  }, [themeId, fontSize]);
-
-  // Focus active terminal when tab becomes active or viewer/editor/palette closes
-  useEffect(() => {
-    if (isActive && xtermRef.current) {
-      try {
-        fitRef.current?.fit();
-      } catch {
-        // Ignore fit error when hidden
-      }
-      xtermRef.current.focus();
-    }
-  }, [isActive, focusNonce]);
-
-  useEffect(() => {
-    const host = containerRef.current;
-    if (!host) return;
-
+  if (!sessionRef.current) {
     const store = useTerminalStore.getState();
-    const theme = TERMINAL_THEMES[store.themeId];
-    const term = new XTerm({
-      fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
-      fontSize: store.fontSize,
-      lineHeight: 1.4,
-      cursorBlink: true,
-      cursorStyle: 'block',
-      scrollback: 3000,
-      allowProposedApi: false,
-      theme: theme.xterm,
-    });
-
-    const fitAddon = new FitAddon();
-    const linksAddon = new WebLinksAddon();
-    term.loadAddon(fitAddon);
-    term.loadAddon(linksAddon);
-
-    term.open(host);
-    fitAddon.fit();
-
-    const session = new TerminalSession(tab.id, store.vfs, {
+    sessionRef.current = new TerminalSession(tab.id, store.vfs, {
       shell: tab.shell,
       cwd: tab.cwd,
       prevCwd: tab.prevCwd,
       env: tab.env,
       history: store.history,
     });
+  }
 
-    xtermRef.current = term;
-    fitRef.current = fitAddon;
-    sessionRef.current = session;
+  const syncPrompt = useCallback(() => {
+    const sess = sessionRef.current;
+    if (!sess) return;
+    if (multilinePrefix) {
+      setPromptText('> ');
+    } else {
+      setPromptText(buildPlainPrompt(sess.getState()));
+    }
+  }, [multilinePrefix]);
 
-    const executeAndRender = (cmdText: string) => {
-      const currentStore = useTerminalStore.getState();
-      if (cmdText.trim()) {
-        currentStore.pushHistory(cmdText);
+  const setInputValue = useCallback((nextVal: string, nextCursor = nextVal.length) => {
+    setLine(nextVal);
+    setCursor(nextCursor);
+    useTerminalStore.getState().setLiveInput(nextVal);
+    const el = kbdRef.current;
+    if (el) {
+      el.value = nextVal;
+      try {
+        el.setSelectionRange(nextCursor, nextCursor);
+      } catch {
+        // Ignore selection errors when unfocused
       }
-      currentStore.setLiveInput('');
-      const res = session.execute(cmdText);
-      if (res.stdout) {
-        term.writeln(toCrlf(res.stdout));
-      }
-      if (res.stderr) {
-        term.writeln(`${ANSI.red}${toCrlf(res.stderr)}${ANSI.reset}`);
-      }
+    }
+  }, []);
 
-      const nextState = session.getState();
-      currentStore.updateTabState(tab.id, {
-        cwd: nextState.cwd,
-        prevCwd: nextState.prevCwd,
-        env: nextState.env,
-      });
-      currentStore.syncWorkspace();
+  // Measure terminal columns x rows for statusbar
+  const measureSize = useCallback(() => {
+    const out = outRef.current;
+    const pline = plineRef.current;
+    if (!out || !pline) return;
+    const probe = document.createElement('span');
+    probe.style.visibility = 'hidden';
+    probe.style.position = 'absolute';
+    probe.textContent = 'M'.repeat(10);
+    pline.appendChild(probe);
+    const charW = probe.getBoundingClientRect().width / 10;
+    probe.remove();
+    if (!charW) return;
+    const cols = Math.max(20, Math.floor((out.clientWidth - 28) / charW));
+    const rows = Math.max(10, Math.floor(out.clientHeight / (fontSize * 1.5)));
+    useTerminalStore.getState().setTerminalSize(cols, rows);
+  }, [fontSize]);
 
-      if (res.actions) {
-        for (const action of res.actions) {
-          if (action.type === 'clear') {
-            term.clear();
-          } else if (action.type === 'open-viewer') {
-            currentStore.openViewer(action.screenshots, action.initialIndex);
-          } else if (action.type === 'open-editor') {
-            currentStore.openEditor(action.filePath, action.initialContent);
-          } else if (action.type === 'open-url') {
-            window.open(action.url, '_blank', 'noopener,noreferrer');
-          } else if (action.type === 'switch-shell') {
-            currentStore.setTabShell(tab.id, action.shell);
-            return;
+  useEffect(() => {
+    if (!isActive) return;
+    measureSize();
+    const out = outRef.current;
+    if (!out) return;
+    const ro = new ResizeObserver(() => measureSize());
+    ro.observe(out);
+    return () => ro.disconnect();
+  }, [isActive, measureSize]);
+
+  // Sync shell / history changes
+  useEffect(() => {
+    const sess = sessionRef.current;
+    if (!sess) return;
+    sess.updateConfig(tab.shell, history);
+    if (prevShellRef.current !== tab.shell) {
+      prevShellRef.current = tab.shell;
+      setInputValue('', 0);
+      setMultilinePrefix('');
+      setReverseMode(false);
+      setEntries((prev) => [
+        ...prev,
+        { id: uid(), kind: 'info', text: `Switched shell to ${tab.shell}` },
+      ]);
+      setPromptText(buildPlainPrompt(sess.getState()));
+    }
+  }, [tab.shell, history, setInputValue]);
+
+  // Focus active terminal input when tab switches or overlays close
+  useEffect(() => {
+    if (isActive) {
+      kbdRef.current?.focus({ preventScroll: true });
+    }
+  }, [isActive, focusNonce]);
+
+  // Auto-scroll to bottom on new output
+  useLayoutEffect(() => {
+    if (outRef.current) {
+      outRef.current.scrollTop = outRef.current.scrollHeight;
+    }
+  }, [entries]);
+
+  const runCommand = useCallback(
+    (cmdText: string) => {
+      const sess = sessionRef.current;
+      if (!sess) return;
+      const store = useTerminalStore.getState();
+      const currPrompt = buildPlainPrompt(sess.getState());
+      const trimmed = cmdText.trim();
+
+      const nextEntries: OutputEntry[] = [
+        { id: uid(), kind: 'prompt-echo', prompt: currPrompt, command: cmdText },
+      ];
+
+      if (trimmed) {
+        store.pushHistory(trimmed);
+        const res = sess.execute(cmdText);
+        if (res.stdout) {
+          nextEntries.push({
+            id: uid(),
+            kind: isStandaloneMarkdownCat(cmdText) ? 'markdown' : 'stdout',
+            text: res.stdout,
+            interactive: true,
+          });
+        }
+        if (res.stderr) {
+          nextEntries.push({ id: uid(), kind: 'stderr', text: res.stderr });
+          playTerminalSound('err', store.soundEnabled);
+        }
+
+        const sState = sess.getState();
+        store.updateTabState(tab.id, {
+          cwd: sState.cwd,
+          prevCwd: sState.prevCwd,
+          env: sState.env,
+        });
+        store.syncWorkspace();
+
+        let cleared = false;
+        if (res.actions) {
+          for (const action of res.actions) {
+            if (action.type === 'clear') {
+              cleared = true;
+            } else if (action.type === 'open-viewer') {
+              store.openViewer(action.screenshots, action.initialIndex);
+            } else if (action.type === 'open-editor') {
+              store.openEditor(action.filePath, action.initialContent);
+            } else if (action.type === 'open-url') {
+              window.open(action.url, '_blank', 'noopener,noreferrer');
+            } else if (action.type === 'switch-shell') {
+              store.setTabShell(tab.id, action.shell);
+            } else if (action.type === 'set-theme') {
+              store.setTheme(action.themeId);
+            } else if (action.type === 'set-sound') {
+              store.setSoundEnabled(action.enabled);
+            } else if (action.type === 'set-crt') {
+              store.setCrtEnabled(action.enabled);
+            }
           }
         }
+
+        if (cleared) {
+          setEntries([]);
+          setPromptText(buildPlainPrompt(sess.getState()));
+          setInputValue('', 0);
+          return;
+        }
       }
 
-      term.write(session.getPrompt());
-    };
+      nextEntries.push({ id: uid(), kind: 'spacer' });
+      setEntries((prev) => [...prev, ...nextEntries]);
+      setPromptText(buildPlainPrompt(sess.getState()));
+      setInputValue('', 0);
+    },
+    [tab.id, setInputValue]
+  );
 
-    runExternalRef.current = (cmdText: string) => {
-      session.inputHandler.reset();
-      term.write(`\r\x1b[2K${session.getPrompt()}${cmdText}\r\n`);
-      executeAndRender(cmdText);
-    };
+  // External command dispatch (from Command Palette, Suggestion Strip, or clickable terminal links)
+  useEffect(() => {
+    if (!pendingCommand || pendingCommand.tabId !== tab.id) return;
+    const cmd = pendingCommand.command;
+    useTerminalStore.getState().clearPendingCommand();
+    setMultilinePrefix('');
+    setReverseMode(false);
+    runCommand(cmd);
+  }, [pendingCommand, tab.id, runCommand]);
 
-    // Preserve standard browser shortcuts & support Ctrl+K Command Palette
-    term.attachCustomKeyEventHandler((ev) => {
-      if (ev.type !== 'keydown') return true;
-      const key = ev.key.toLowerCase();
-      if (
-        ev.key === 'F5' ||
-        ev.key === 'F12' ||
-        (ev.ctrlKey && ev.shiftKey && ['i', 'j', 'c', 'v', 'r'].includes(key)) ||
-        (ev.metaKey && ['c', 'v', 'r', 't', 'w', 'l'].includes(key))
-      ) {
-        return false;
-      }
-      // Ctrl+C copies when text is selected; otherwise sends interrupt (\x03)
-      if (ev.ctrlKey && !ev.shiftKey && key === 'c' && term.hasSelection()) {
-        return false;
-      }
-      // Ctrl+K opens Command Palette when cursor is at EOL (or Meta+K / Ctrl+Shift+K anytime)
-      if (
-        ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && key === 'k') ||
-        (ev.metaKey && key === 'k') ||
-        (ev.ctrlKey &&
-          !ev.shiftKey &&
-          key === 'k' &&
-          session.inputHandler.getCursor() === session.inputHandler.getLine().length)
-      ) {
-        ev.preventDefault();
-        useTerminalStore.getState().setPaletteOpen(true);
-        return false;
-      }
-      // Shift+Enter inserts multiline continuation
-      if (ev.shiftKey && ev.key === 'Enter') {
-        ev.preventDefault();
-        handleInput('\x1b\r');
-        return false;
-      }
-      return true;
-    });
-
-    const textarea = term.textarea;
-    const onCompStart = () => {
-      composingRef.current = true;
-    };
-    const onCompEnd = () => {
-      composingRef.current = false;
-    };
-    if (textarea) {
-      textarea.setAttribute('aria-label', `${tab.shell} terminal input`);
-      textarea.addEventListener('compositionstart', onCompStart);
-      textarea.addEventListener('compositionend', onCompEnd);
+  const handleTabComplete = useCallback(() => {
+    const sess = sessionRef.current;
+    if (!sess) return;
+    const sState = sess.getState();
+    const comp = completeInput(line, cursor, sState.shell, sState.vfs, sState.cwd);
+    if (comp.completedLine !== line) {
+      setInputValue(comp.completedLine, comp.newCursor);
+      setFlickTick((t) => t + 1);
+      playTerminalSound('tab', soundEnabled);
+      return;
     }
+    const ghost =
+      cursor === line.length ? getInlineGhostSuggestion(line, history, sState.shell) : '';
+    if (ghost) {
+      const completed = line + ghost;
+      setInputValue(completed, completed.length);
+      setFlickTick((t) => t + 1);
+      playTerminalSound('tab', soundEnabled);
+      return;
+    }
+    if (comp.candidates.length > 1) {
+      setEntries((prev) => [
+        ...prev,
+        { id: uid(), kind: 'prompt-echo', prompt: promptText, command: line },
+        { id: uid(), kind: 'info', text: comp.candidates.join('   ') },
+      ]);
+      playTerminalSound('tab', soundEnabled);
+      return;
+    }
+    playTerminalSound('err', soundEnabled);
+  }, [line, cursor, history, soundEnabled, promptText, setInputValue]);
 
-    // Immediate initial output (zero artificial delays)
-    term.writeln(buildInitialBanner(tab.shell));
-    term.write(session.getPrompt());
-    if (isActive) term.focus();
+  const handleHistoryUp = useCallback(() => {
+    const sess = sessionRef.current;
+    if (!sess) return;
+    const prev = sess.historyManager.previous(line);
+    if (prev !== null) {
+      setInputValue(prev, prev.length);
+    }
+  }, [line, setInputValue]);
 
-    const handleInput = (data: string) => {
-      const currentStore = useTerminalStore.getState();
-      const sState = session.getState();
-      const effect = session.inputHandler.handleSequence(data, {
-        shell: sState.shell,
-        vfs: sState.vfs,
-        cwd: sState.cwd,
-      });
+  // Statusbar button triggers (tab / history up)
+  useEffect(() => {
+    if (!pendingKeyAction || pendingKeyAction.tabId !== tab.id) return;
+    useTerminalStore.getState().clearPendingKeyAction();
+    if (pendingKeyAction.action === 'tab') {
+      handleTabComplete();
+    } else if (pendingKeyAction.action === 'hist-up') {
+      handleHistoryUp();
+    }
+  }, [pendingKeyAction, tab.id, handleTabComplete, handleHistoryUp]);
 
-      if (effect.type === 'noop') return;
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    const sess = sessionRef.current;
+    if (!sess) return;
+    const key = e.key.toLowerCase();
 
-      if (effect.type === 'clear') {
-        term.clear();
-        renderLine(term, session, effect.line ?? '', effect.cursor ?? 0);
+    if (reverseMode) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setReverseMode(false);
+        setReverseQuery('');
         return;
       }
-
-      if (effect.type === 'interrupt') {
-        currentStore.setLiveInput('');
-        term.write('\x1b[K^C\r\n');
-        term.write(session.getPrompt());
-        return;
-      }
-
-      if (effect.type === 'continue-multiline') {
-        currentStore.setLiveInput('');
-        term.write('\x1b[K\r\n> ');
-        return;
-      }
-
-      if (effect.type === 'candidates' && effect.candidates) {
-        term.write(`\x1b[K\r\n${ANSI.muted}${effect.candidates.join('  ')}${ANSI.reset}\r\n`);
-        renderLine(term, session, effect.line ?? '', effect.cursor ?? 0);
-        return;
-      }
-
-      if (effect.type === 'render') {
-        if (effect.searchPrompt !== undefined) {
-          term.write(`\r\x1b[2K${effect.searchPrompt}`);
-        } else {
-          const lineVal = effect.line ?? '';
-          currentStore.setLiveInput(lineVal);
-          renderLine(term, session, lineVal, effect.cursor ?? 0);
+      if (e.ctrlKey && key === 'r') {
+        e.preventDefault();
+        const hit = sess.historyManager.reverseSearch(
+          reverseQuery,
+          reverseMatchIdx !== undefined ? reverseMatchIdx - 1 : undefined
+        );
+        if (hit) {
+          setReverseMatchIdx(hit.index);
+          setInputValue(hit.match, hit.match.length);
         }
         return;
       }
-
-      if (effect.type === 'submit') {
-        // Erase any ghost suffix before advancing line
-        term.write('\x1b[K\r\n');
-        executeAndRender(effect.submittedText ?? '');
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        setReverseMode(false);
+        setReverseQuery('');
+        runCommand(line);
+        return;
       }
-    };
+    }
 
-    const dataDisposable = term.onData((data) => {
-      if (composingRef.current) return;
-      handleInput(data);
-    });
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      handleTabComplete();
+      return;
+    }
 
-    const resizeObserver = new ResizeObserver(() => {
-      try {
-        fitAddon.fit();
-      } catch {
-        // Ignore transient resize errors
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      playTerminalSound('enter', soundEnabled);
+      const combined = multilinePrefix + line;
+      if (e.shiftKey || hasUnclosedQuotesOrSlash(combined)) {
+        const prefix = combined.endsWith('\\') ? combined.slice(0, -1) : combined + '\n';
+        setEntries((prev) => [
+          ...prev,
+          { id: uid(), kind: 'prompt-echo', prompt: promptText, command: line },
+        ]);
+        setMultilinePrefix(prefix);
+        setPromptText('> ');
+        setInputValue('', 0);
+        return;
       }
-    });
-    resizeObserver.observe(host);
+      setMultilinePrefix('');
+      runCommand(combined);
+      return;
+    }
 
-    return () => {
-      dataDisposable.dispose();
-      resizeObserver.disconnect();
-      if (textarea) {
-        textarea.removeEventListener('compositionstart', onCompStart);
-        textarea.removeEventListener('compositionend', onCompEnd);
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      handleHistoryUp();
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const next = sess.historyManager.next();
+      if (next !== null) {
+        setInputValue(next, next.length);
       }
-      term.dispose();
-      xtermRef.current = null;
-      fitRef.current = null;
-      sessionRef.current = null;
-      runExternalRef.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab.id]);
+      return;
+    }
+
+    if (e.key === 'ArrowRight' && cursor === line.length) {
+      const ghost = getInlineGhostSuggestion(line, history, sess.getState().shell);
+      if (ghost) {
+        e.preventDefault();
+        const completed = line + ghost;
+        setInputValue(completed, completed.length);
+        playTerminalSound('tab', soundEnabled);
+        return;
+      }
+    }
+
+    if (e.ctrlKey && !e.shiftKey && key === 'l') {
+      e.preventDefault();
+      setEntries([]);
+      return;
+    }
+
+    if (e.ctrlKey && !e.shiftKey && key === 'c') {
+      const selected = window.getSelection()?.toString();
+      if (selected) return; // Allow native copy
+      e.preventDefault();
+      setMultilinePrefix('');
+      setReverseMode(false);
+      if (line) {
+        setEntries((prev) => [
+          ...prev,
+          { id: uid(), kind: 'prompt-echo', prompt: promptText, command: line, interrupted: true },
+        ]);
+      }
+      setInputValue('', 0);
+      syncPrompt();
+      return;
+    }
+
+    if (e.ctrlKey && !e.shiftKey && key === 'a') {
+      e.preventDefault();
+      setInputValue(line, 0);
+      return;
+    }
+
+    if (e.ctrlKey && !e.shiftKey && key === 'e') {
+      e.preventDefault();
+      setInputValue(line, line.length);
+      return;
+    }
+
+    if (e.ctrlKey && !e.shiftKey && key === 'u') {
+      e.preventDefault();
+      setInputValue(line.slice(cursor), 0);
+      return;
+    }
+
+    if (e.ctrlKey && !e.shiftKey && key === 'k') {
+      e.preventDefault();
+      if (cursor === line.length) {
+        useTerminalStore.getState().setPaletteOpen(true);
+      } else {
+        setInputValue(line.slice(0, cursor), cursor);
+      }
+      return;
+    }
+
+    if ((e.metaKey && key === 'k') || ((e.ctrlKey || e.metaKey) && e.shiftKey && key === 'k')) {
+      e.preventDefault();
+      useTerminalStore.getState().setPaletteOpen(true);
+      return;
+    }
+
+    if (e.ctrlKey && !e.shiftKey && key === 'w') {
+      e.preventDefault();
+      const before = line.slice(0, cursor);
+      const after = line.slice(cursor);
+      const trimmedBefore = before.replace(/\S+\s*$/, '');
+      setInputValue(trimmedBefore + after, trimmedBefore.length);
+      return;
+    }
+
+    if (e.ctrlKey && !e.shiftKey && key === 'r') {
+      e.preventDefault();
+      setReverseMode(true);
+      setReverseQuery('');
+      setReverseMatchIdx(undefined);
+      return;
+    }
+
+    if (
+      e.key === 'ArrowLeft' ||
+      e.key === 'ArrowRight' ||
+      e.key === 'Home' ||
+      e.key === 'End'
+    ) {
+      setTimeout(() => {
+        const el = kbdRef.current;
+        if (el && el.selectionStart !== null) {
+          setCursor(el.selectionStart);
+        }
+      }, 0);
+      return;
+    }
+
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
+      playTerminalSound('key', soundEnabled);
+    }
+  };
+
+  const ghost =
+    !reverseMode && !multilinePrefix && cursor === line.length
+      ? getInlineGhostSuggestion(line, history, tab.shell)
+      : '';
+
+  const activePromptDisplay = reverseMode
+    ? `(reverse-i-search)\`${reverseQuery}': `
+    : promptText;
 
   return (
     <div
       className="terminal-pane"
-      style={{ display: isActive ? 'block' : 'none' }}
-      onClick={() => xtermRef.current?.focus()}
+      style={{ display: isActive ? 'flex' : 'none', fontSize: `${fontSize}px` }}
+      onClick={(e) => {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('a, button')) return;
+        const selected = window.getSelection()?.toString();
+        if (selected) return;
+        kbdRef.current?.focus({ preventScroll: true });
+      }}
       data-testid={`terminal-pane-${tab.id}`}
     >
-      <div ref={containerRef} className="terminal-canvas" />
+      <div
+        ref={outRef}
+        className="terminal-output"
+        role="log"
+        aria-live="polite"
+        aria-label="Terminal output"
+      >
+        {entries.map((entry) => {
+          if (entry.kind === 'spacer') {
+            return <div key={entry.id} className="sp" />;
+          }
+          if (entry.kind === 'banner') {
+            return (
+              <div key={entry.id} className="ln banner-block">
+                <AnsiText text={entry.text} interactive onRunCommand={runCommand} />
+              </div>
+            );
+          }
+          if (entry.kind === 'prompt-echo') {
+            return (
+              <div key={entry.id} className="ln">
+                <span className="ps1">{entry.prompt}</span>
+                <span>{entry.command}</span>
+                {entry.interrupted && <span className="c-red">^C</span>}
+              </div>
+            );
+          }
+          if (entry.kind === 'markdown') {
+            return (
+              <div key={entry.id} className="ln">
+                <MarkdownView source={entry.text} />
+              </div>
+            );
+          }
+          if (entry.kind === 'stderr') {
+            return (
+              <div key={entry.id} className="ln c-red">
+                <AnsiText text={entry.text} interactive onRunCommand={runCommand} />
+              </div>
+            );
+          }
+          if (entry.kind === 'info') {
+            return (
+              <div key={entry.id} className="ln c-muted">
+                {entry.text}
+              </div>
+            );
+          }
+          return (
+            <div key={entry.id} className="ln">
+              <AnsiText
+                text={entry.text}
+                interactive={entry.interactive}
+                onRunCommand={runCommand}
+              />
+            </div>
+          );
+        })}
+      </div>
+
+      <div
+        ref={plineRef}
+        key={flickTick}
+        className={`pline ${flickTick > 0 ? 'flick' : ''}`}
+      >
+        <span className="ps1">{activePromptDisplay}</span>
+        <span>{line.slice(0, cursor)}</span>
+        <span className="cur">{cursor < line.length ? line[cursor] : ' '}</span>
+        <span>{cursor < line.length ? line.slice(cursor + 1) : ''}</span>
+        {ghost && <span className="ghost pop">{ghost}</span>}
+        <input
+          ref={kbdRef}
+          className="kbd-input"
+          type="text"
+          value={line}
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-label={`${tab.shell} terminal input`}
+          onChange={(e) => {
+            const val = e.target.value;
+            const pos = e.target.selectionStart ?? val.length;
+            if (reverseMode) {
+              const added = val.slice(line.length);
+              const nextQ = val.length < line.length ? reverseQuery.slice(0, -1) : reverseQuery + added;
+              setReverseQuery(nextQ);
+              const hit = sessionRef.current?.historyManager.reverseSearch(nextQ);
+              if (hit) {
+                setReverseMatchIdx(hit.index);
+                setInputValue(hit.match, hit.match.length);
+                return;
+              }
+            }
+            setLine(val);
+            setCursor(pos);
+            useTerminalStore.getState().setLiveInput(val);
+          }}
+          onSelect={(e) => {
+            const target = e.currentTarget;
+            if (target.selectionStart !== null) {
+              setCursor(target.selectionStart);
+            }
+          }}
+          onKeyDown={onKeyDown}
+        />
+      </div>
     </div>
   );
-}
-
-function renderLine(
-  term: XTerm,
-  session: TerminalSession,
-  line: string,
-  cursor: number
-): void {
-  const prompt = session.getPrompt();
-  const promptLen = session.getPlainPromptLength();
-  const ghost = session.inputHandler.getGhost(session.getState().shell);
-  const ghostRendered = ghost ? `${ANSI.muted}${ghost}${ANSI.reset}` : '';
-  term.write(`\r\x1b[2K${prompt}${line}${ghostRendered}`);
-  const targetCol = promptLen + cursor + 1;
-  term.write(`\x1b[${targetCol}G`);
 }
