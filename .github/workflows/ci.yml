@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Lint, Unit Tests, Build & E2E
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run lint
+
+      - name: Run unit and integration tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Privacy audit on build output
+        run: |
+          if grep -rnE "showroomos\.web\.id|cloomtrust\.my\.id|HERMIYANTO|Wiratama|Rian Hidayat|148,5|Agus Setiawan|Rizky Pratama|Nadia Kusuma|Bambang Sutrisno" dist/; then
+            echo "Sensitive string detected in dist/"
+            exit 1
+          fi
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests
+        run: npx playwright test
