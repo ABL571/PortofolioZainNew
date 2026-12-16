@@ -9,7 +9,7 @@ on:
 jobs:
   verify:
     name: Lint, Unit Tests, Build & E2E
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
@@ -41,7 +41,7 @@ jobs:
           fi
 
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Run Playwright E2E tests
         run: npx playwright test
